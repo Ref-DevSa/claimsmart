@@ -1,5 +1,6 @@
 import {
   createClaimSchema,
+  DocType,
   replySchema,
   Role,
   submitClaimSchema,
@@ -8,7 +9,11 @@ import {
 } from "@claimsmart/shared";
 import { Router, type Request } from "express";
 import { requireRole } from "../middleware/requireRole";
+import { uploadOneFile } from "../middleware/upload";
 import { validate } from "../middleware/validate";
+import * as documents from "../services/documents/documentService";
+import type { StorageService } from "../services/storage";
+import { z } from "zod";
 import * as claims from "../services/claims/claimService";
 
 // /api/claims (plan 10.1). Thin routes: check the role and the request shape,
@@ -17,6 +22,10 @@ export const claimsRouter = Router();
 const policyholder = requireRole(Role.Policyholder);
 const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role });
 const id = (req: Request) => String(req.params.id);
+const storage = (req: Request) => req.app.locals.storage as StorageService;
+const uploadFields = z.strictObject({
+  docType: z.enum(Object.values(DocType) as [DocType, ...DocType[]]),
+});
 
 claimsRouter.get("/", policyholder, async (req, res) => {
   res.json(await claims.listClaims(actor(req)));
@@ -41,7 +50,7 @@ claimsRouter.patch(
 );
 
 claimsRouter.delete("/:id", policyholder, async (req, res) => {
-  await claims.deleteDraft(actor(req), id(req));
+  await claims.deleteDraft(actor(req), id(req), storage(req));
   res.status(204).end();
 });
 
@@ -74,4 +83,36 @@ claimsRouter.post(
 
 claimsRouter.get("/:id/events", async (req, res) => {
   res.json(await claims.listEvents(actor(req), id(req)));
+});
+
+// BR8: upload one Supporting document (multipart form: "file" and "docType").
+// The role is checked before the file is read, so assessors never upload anything.
+claimsRouter.post(
+  "/:id/documents",
+  policyholder,
+  uploadOneFile,
+  validate({ body: uploadFields }),
+  async (req, res) => {
+    const document = await documents.uploadDocument(
+      actor(req),
+      id(req),
+      req.file!,
+      req.body.docType,
+      storage(req),
+    );
+    res.status(201).json(document);
+  },
+);
+
+// BR8: a 5-minute, read-only link to open the document.
+claimsRouter.get("/:id/documents/:docId/link", async (req, res) => {
+  const link = await documents.getDocumentLink(
+    actor(req),
+    id(req),
+    String(req.params.docId),
+    storage(req),
+  );
+  // Memory storage gives a path on this API; make it a full address for the web app.
+  const url = new URL(link.url, `${req.protocol}://${req.get("host")}`).toString();
+  res.json({ url, expiresAt: link.expiresAt });
 });

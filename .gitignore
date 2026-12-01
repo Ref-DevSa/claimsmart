@@ -6,3 +6,8 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+
+# Azurite (local Blob Storage emulator) data
+.azurite/
+__azurite_db_*
+__blobstorage__/

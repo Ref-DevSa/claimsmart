@@ -95,3 +95,26 @@ Content-Type: application/json
 ### 13. Delete the test Draft: expect 204
 DELETE {{api}}/claims/{{draft.response.body.id}}
 Authorization: Bearer {{lerato.response.body.accessToken}}
+
+### ---------- Documents (B5). Run 1, 7 and 9 first ----------
+
+### 14. Upload a quote to the Draft. Change the path after "<" to any PDF, JPG or PNG on your computer.
+# @name doc
+POST {{api}}/claims/{{draft.response.body.id}}/documents
+Authorization: Bearer {{lerato.response.body.accessToken}}
+Content-Type: multipart/form-data; boundary=ClaimSmartBoundary
+
+--ClaimSmartBoundary
+Content-Disposition: form-data; name="docType"
+
+Quote
+--ClaimSmartBoundary
+Content-Disposition: form-data; name="file"; filename="glass-quote.pdf"
+Content-Type: application/pdf
+
+< C:/Users/DELL/Downloads/any-file.pdf
+--ClaimSmartBoundary--
+
+### 15. Get a 5-minute link, then open the "url" in your browser (try again after 5 minutes: "This link has expired...")
+GET {{api}}/claims/{{draft.response.body.id}}/documents/{{doc.response.body.id}}/link
+Authorization: Bearer {{lerato.response.body.accessToken}}

@@ -20,6 +20,7 @@ import {
 import { isValidObjectId, type Types } from "mongoose";
 import type { FieldError } from "../../middleware/errorHandler";
 import { Claim, ClaimDocument, ClaimEvent, Policy, nextClaimNumber } from "../../models";
+import type { StorageService } from "../storage";
 import { toClaimDto, toClaimSummaryDto, toPolicyDto } from "./claimDto";
 import { claimChanged, claimNotFound, policyNotFound, ruleBroken } from "./errors";
 
@@ -75,7 +76,8 @@ async function findPolicyOf(claim: { policyId: Types.ObjectId }) {
   return Policy.findById(claim.policyId).lean();
 }
 
-async function loadClaim(actor: Actor, id: string) {
+/** Loads a claim the actor may see (BR13), with its policy. Throws 404 otherwise. */
+export async function loadClaim(actor: Actor, id: string) {
   const claim = await findClaim(actor, id);
   if (!claim) throw claimNotFound();
   const policy = await findPolicyOf(claim);
@@ -256,7 +258,7 @@ export async function updateDraft(
   return { claim: await dto(actor, updated, policy), notices };
 }
 
-export async function deleteDraft(actor: Actor, id: string) {
+export async function deleteDraft(actor: Actor, id: string, storage: StorageService) {
   const { claim } = await loadClaim(actor, id);
   if (claim.status !== ClaimStatus.Draft) throw claimChanged();
   const { deletedCount } = await Claim.deleteOne({
@@ -265,8 +267,10 @@ export async function deleteDraft(actor: Actor, id: string) {
     version: claim.version,
   });
   if (deletedCount !== 1) throw claimChanged();
-  // Document records go with the Draft. (B5 also deletes the stored files.)
+  // The Draft's documents go with it: the stored files, then their records (T-DOC-4).
   // The "Created" event stays: the audit trail is never deleted (BR12).
+  const documents = await ClaimDocument.find({ claimId: claim._id }, { blobName: 1 }).lean();
+  await Promise.allSettled(documents.map((d) => storage.delete(d.blobName)));
   await ClaimDocument.deleteMany({ claimId: claim._id });
 }
 

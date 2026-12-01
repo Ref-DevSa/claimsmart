@@ -18,7 +18,10 @@ import { devTokenRouter } from "./routes/devToken";
 import { policiesRouter } from "./routes/policies";
 import { healthRouter } from "./routes/health";
 import { meRouter } from "./routes/me";
+import { filesRouter } from "./routes/files";
 import { createTokenVerifier, type TokenVerifier } from "./services/auth";
+import { createStorage, type StorageService } from "./services/storage";
+import type { MemoryStorage } from "./services/storage/memoryStorage";
 
 export interface AppOptions {
   config: Config;
@@ -26,6 +29,7 @@ export interface AppOptions {
   rateLimit?: RateLimitOptions;
   userRateLimit?: RateLimitOptions;
   verifier?: TokenVerifier;
+  storage?: StorageService;
 }
 
 /**
@@ -40,8 +44,11 @@ export function createApp({
   rateLimit = DEFAULT_RATE_LIMIT,
   userRateLimit = DEFAULT_USER_RATE_LIMIT,
   verifier = createTokenVerifier(config),
+  storage = createStorage(config),
 }: AppOptions) {
   const app = express();
+  // Routes reach the document storage through app.locals (one per app instance).
+  app.locals.storage = storage;
   app.disable("x-powered-by");
   // On Azure App Service, requests arrive through one proxy; trust it so the
   // rate limiter sees the real client address.
@@ -56,6 +63,10 @@ export function createApp({
 
   // Public routes.
   app.use("/api", healthRouter);
+  // Signed document links, when files are kept in memory (development and tests).
+  if ("openSignedLink" in storage) {
+    app.use("/api/files", filesRouter(storage as MemoryStorage));
+  }
   if (config.AUTH_MODE === "mock" && config.NODE_ENV !== "production") {
     app.use("/api/dev", devTokenRouter(config.MOCK_AUTH_SIGNING_KEY!));
   }

@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "npm run dev -w @claimsmart/api",
     "seed": "npm run seed -w @claimsmart/api",
+    "azurite": "azurite-blob --location .azurite --blobHost 127.0.0.1 --silent",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
