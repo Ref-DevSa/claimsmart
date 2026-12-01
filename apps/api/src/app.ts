@@ -79,7 +79,7 @@ export function createApp({
   app.use("/api", healthRouter);
   // Signed document links, when files are kept in memory (development and tests).
   if ("openSignedLink" in storage) {
-    app.use("/api/files", filesRouter(storage as MemoryStorage));
+    app.use("/api/files", filesRouter(storage as MemoryStorage, config.WEB_ORIGIN));
   }
   if (config.AUTH_MODE === "mock" && config.NODE_ENV !== "production") {
     app.use("/api/dev", devTokenRouter(config.MOCK_AUTH_SIGNING_KEY!));

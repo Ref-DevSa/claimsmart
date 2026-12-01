@@ -10,7 +10,7 @@ const EXPIRED = {
   message: "This link has expired. Please close and open the document again.",
 };
 
-export function filesRouter(storage: MemoryStorage) {
+export function filesRouter(storage: MemoryStorage, webOrigin: string) {
   const router = Router();
   router.get("/:token", async (req, res) => {
     try {
@@ -21,7 +21,10 @@ export function filesRouter(storage: MemoryStorage) {
         "Cache-Control": "private, no-store",
         // The web app runs on another origin and shows the file in an <iframe>/<img>.
         "Cross-Origin-Resource-Policy": "cross-origin",
+        // S8 shows PDFs in an <iframe>, so the web app (and only the web app) may frame them.
+        "Content-Security-Policy": `frame-ancestors 'self' ${webOrigin}`,
       });
+      res.removeHeader("X-Frame-Options");
       res.send(file.data);
     } catch (error) {
       if (!(error instanceof LinkError)) throw error;

@@ -210,6 +210,11 @@ describe("T-SEC-10 opening a document with a short-lived link (BR8)", () => {
     expect(file.headers["content-disposition"]).toContain("glass-quote.pdf");
     // The web app (another origin) may show it in an <iframe>/<img>.
     expect(file.headers["cross-origin-resource-policy"]).toBe("cross-origin");
+    // S8 shows PDFs in an <iframe>: only the web app may frame them, no other site.
+    expect(file.headers["x-frame-options"]).toBeUndefined();
+    expect(file.headers["content-security-policy"]).toContain(
+      "frame-ancestors 'self' http://localhost:5173",
+    );
   });
 
   it("the link stops working after 5 minutes with the PRD message", async () => {

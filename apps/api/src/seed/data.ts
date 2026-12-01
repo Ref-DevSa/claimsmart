@@ -259,7 +259,7 @@ export const claims: SeedClaim[] = [
           "Damp proofing and replastering of bedroom wall",
         ),
       },
-      { docType: "Photo", file: "damp-wall.jpg", mimeType: "image/jpeg", sizeBytes: 1_450_000 },
+      { docType: "Photo", file: "damp-wall.png", mimeType: "image/png", sizeBytes: 1_450_000 },
     ],
     steps: [
       { at: "2026-09-24T18:10:00Z", by: "sipho", action: "Created", to: "Draft" },
@@ -355,7 +355,7 @@ export const claims: SeedClaim[] = [
           },
         ],
       },
-      { docType: "Photo", file: "tv-damage.jpg", mimeType: "image/jpeg", sizeBytes: 2_100_000 },
+      { docType: "Photo", file: "tv-damage.png", mimeType: "image/png", sizeBytes: 2_100_000 },
     ],
     steps: [
       { at: "2026-11-03T17:30:00Z", by: "lerato", action: "Created", to: "Draft" },
@@ -389,7 +389,7 @@ export const claims: SeedClaim[] = [
           "Replace 14 roof sheets and flashing above garage",
         ),
       },
-      { docType: "Photo", file: "roof-damage.jpg", mimeType: "image/jpeg", sizeBytes: 2_600_000 },
+      { docType: "Photo", file: "roof-damage.png", mimeType: "image/png", sizeBytes: 2_600_000 },
     ],
     steps: [
       { at: "2026-11-28T09:10:00Z", by: "sipho", action: "Created", to: "Draft" },
@@ -429,7 +429,7 @@ export const claims: SeedClaim[] = [
           "Replace windscreen, VW Polo 2019, incl. fitment",
         ),
       },
-      { docType: "Photo", file: "crack-photo.jpg", mimeType: "image/jpeg", sizeBytes: 1_800_000 },
+      { docType: "Photo", file: "crack-photo.png", mimeType: "image/png", sizeBytes: 1_800_000 },
     ],
     steps: [
       { at: "2026-11-19T14:48:00Z", by: "lerato", action: "Created", to: "Draft" },

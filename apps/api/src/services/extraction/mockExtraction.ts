@@ -62,6 +62,24 @@ const ANSWERS: Record<string, SuggestedField[] | "unreadable"> = {
     '14" laptop, 16 GB RAM, 512 GB SSD',
     [0.95, 0.93, 0.91, 0.86],
   ),
+  "windscreen-quote-sep": answer(
+    "Demo Glass Fitment (Pty) Ltd",
+    "2026-09-11",
+    320_000,
+    "Replace windscreen, VW Polo 2019, incl. fitment",
+  ),
+  "glass-quote-2": answer(
+    "Demo Glass Fitment (Pty) Ltd",
+    "2026-11-29",
+    485_000,
+    "Replace windscreen, VW Polo 2019, incl. fitment",
+  ),
+  "damp-repair-quote": answer(
+    "Demo Coastal Builders CC",
+    "2026-09-24",
+    4_500_000,
+    "Damp proofing and replastering of bedroom wall",
+  ),
   "unreadable-scan": "unreadable",
 };
 

@@ -117,6 +117,8 @@ export interface FakeClaim {
   submittedAt: string | null;
   updatedAt: string;
   version: number;
+  policyholderName: string;
+  assignedAssessor: { id: string; name: string } | null;
 }
 
 /** The suggestions the fake AI "reads" from any invoice or quote. */
@@ -186,6 +188,8 @@ export function createFakeClaimsApi() {
       submittedAt: null,
       updatedAt: new Date(Date.now() + counter).toISOString(),
       version: 0,
+      policyholderName: "Lerato Mokoena",
+      assignedAssessor: null,
       ...overrides,
     };
     claims.set(claim.id, claim);
@@ -228,6 +232,8 @@ export function createFakeClaimsApi() {
     submittedAt: claim.submittedAt,
     createdAt: claim.updatedAt,
     version: claim.version,
+    policyholder: { name: claim.policyholderName },
+    assignedAssessor: claim.assignedAssessor,
   });
 
   const summary = (claim: FakeClaim) => ({
@@ -304,6 +310,156 @@ export function createFakeClaimsApi() {
     });
     return doc;
   }
+
+  const JOHAN = { id: "u-johan", name: "Johan van Wyk" };
+  /** Set to true to make the next "Start review" lose a race to another assessor (E2). */
+  const race = { next: false };
+  const taken = () =>
+    HttpResponse.json(
+      {
+        error: { code: "REVIEW_TAKEN", message: "Another assessor has just started this review." },
+      },
+      { status: 409 },
+    );
+  const daysSince = (iso: string | null) =>
+    iso ? Math.round((Date.now() - Date.parse(iso)) / 86_400_000) : null;
+  const assessorEvent = (
+    claim: FakeClaim,
+    action: string,
+    toStatus: string,
+    comment: string | null = null,
+  ) =>
+    claim.events.push({
+      id: `ev-${claim.events.length + 1}`,
+      action,
+      fromStatus: claim.status,
+      toStatus,
+      comment,
+      actor: { name: JOHAN.name, role: "Assessor" },
+      createdAt: new Date().toISOString(),
+    });
+
+  const assessorHandlers = [
+    http.get(`${API}/assessor/summary`, () => {
+      const all = [...claims.values()];
+      const count = (status: string) => all.filter((c) => c.status === status).length;
+      return HttpResponse.json({
+        submitted: count("Submitted"),
+        inReview: count("InReview"),
+        moreInfoNeeded: count("MoreInfoNeeded"),
+        decidedThisWeek: all.filter((c) => ["Approved", "Rejected"].includes(c.status)).length,
+      });
+    }),
+
+    http.get(`${API}/assessor/claims`, ({ request }) => {
+      const url = new URL(request.url);
+      const statuses = (url.searchParams.get("status") ?? "").split(",").filter(Boolean);
+      const claimType = url.searchParams.get("claimType");
+      const q = url.searchParams.get("q");
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const sort = url.searchParams.get("sort") ?? "oldest";
+      let list = [...claims.values()].filter((c) => c.status !== "Draft");
+      if (statuses.length) list = list.filter((c) => statuses.includes(c.status));
+      if (claimType) list = list.filter((c) => c.claimType === claimType);
+      if (url.searchParams.get("assigned") === "me")
+        list = list.filter((c) => c.assignedAssessor?.id === JOHAN.id);
+      if (q) list = list.filter((c) => (c.claimNumber ?? "").includes(q));
+      list.sort((a, b) => {
+        if (sort === "amountHigh") return b.claimedAmountCents - a.claimedAmountCents;
+        if (sort === "amountLow") return a.claimedAmountCents - b.claimedAmountCents;
+        const order = (a.submittedAt ?? "").localeCompare(b.submittedAt ?? "");
+        return sort === "newest" ? -order : order;
+      });
+      const items = list.slice((page - 1) * 20, page * 20).map((c) => ({
+        id: c.id,
+        claimNumber: c.claimNumber,
+        policyholderName: c.policyholderName,
+        claimType: c.claimType,
+        incidentDate: c.incident.date,
+        claimedAmountCents: c.claimedAmountCents,
+        flags: c.flags,
+        status: c.status,
+        assignedAssessor: c.assignedAssessor,
+        submittedAt: c.submittedAt,
+        daysSinceSubmitted: daysSince(c.submittedAt),
+      }));
+      return HttpResponse.json({ page, pageSize: 20, total: list.length, items });
+    }),
+
+    http.post(`${API}/assessor/claims/:id/start-review`, async ({ params, request }) => {
+      const claim = claims.get(String(params.id));
+      if (!claim) return notFound();
+      const { takeOver } = (await request.json()) as { takeOver?: boolean };
+      if (race.next) {
+        race.next = false;
+        claim.status = "InReview";
+        claim.assignedAssessor = { id: "u-naledi", name: "Naledi Khumalo" };
+        return taken();
+      }
+      if (claim.status === "Submitted") {
+        assessorEvent(claim, "ReviewStarted", "InReview");
+        claim.status = "InReview";
+        claim.assignedAssessor = JOHAN;
+      } else if (claim.assignedAssessor?.id !== JOHAN.id) {
+        if (!takeOver) return taken();
+        assessorEvent(claim, "ReviewTakenOver", claim.status);
+        claim.assignedAssessor = JOHAN;
+      }
+      return HttpResponse.json(detail(claim));
+    }),
+
+    http.post(`${API}/assessor/claims/:id/decision`, async ({ params, request }) => {
+      const claim = claims.get(String(params.id));
+      if (!claim) return notFound();
+      if (claim.status !== "InReview") return changed();
+      const body = (await request.json()) as {
+        outcome: string;
+        comment?: string;
+        reason?: string;
+        approvedAmountCents?: number;
+      };
+      if (!body.comment || body.comment.trim().length < 10) {
+        return HttpResponse.json(
+          {
+            error: {
+              code: "VALIDATION_FAILED",
+              message: "Some details are missing or not valid.",
+              fields: [{ path: "comment", message: "Please write at least 10 characters." }],
+            },
+          },
+          { status: 400 },
+        );
+      }
+      const next =
+        body.outcome === "Approve"
+          ? "Approved"
+          : body.outcome === "Reject"
+            ? "Rejected"
+            : "MoreInfoNeeded";
+      const approved = body.approvedAmountCents ?? null;
+      claim.decision = {
+        outcome: body.outcome,
+        reason: body.reason ?? null,
+        comment: body.comment,
+        approvedAmountCents: approved,
+        amountPayableCents:
+          approved === null ? null : Math.max(0, approved - applicableExcess(claim)),
+        decidedAt: new Date().toISOString(),
+      };
+      assessorEvent(
+        claim,
+        body.outcome === "Approve"
+          ? "Approved"
+          : body.outcome === "Reject"
+            ? "Rejected"
+            : "MoreInfoRequested",
+        next,
+        body.comment,
+      );
+      claim.status = next;
+      return HttpResponse.json(detail(claim));
+    }),
+  ];
 
   const handlers = [
     http.get(`${API}/policies`, () => HttpResponse.json(policies)),
@@ -516,5 +672,5 @@ export function createFakeClaimsApi() {
     ),
   ];
 
-  return { handlers, claims, policies, addClaim, upload };
+  return { handlers: [...assessorHandlers, ...handlers], claims, policies, addClaim, upload, race };
 }

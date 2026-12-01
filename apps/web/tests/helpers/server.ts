@@ -31,6 +31,12 @@ export const handlers = [
   // Empty lists unless a test sets up claims (tests/helpers/fakeClaimsApi.ts).
   http.get(`${API}/policies`, () => HttpResponse.json([])),
   http.get(`${API}/claims`, () => HttpResponse.json([])),
+  http.get(`${API}/assessor/claims`, () =>
+    HttpResponse.json({ page: 1, pageSize: 20, total: 0, items: [] }),
+  ),
+  http.get(`${API}/assessor/summary`, () =>
+    HttpResponse.json({ submitted: 0, inReview: 0, moreInfoNeeded: 0, decidedThisWeek: 0 }),
+  ),
   http.get(`${API}/me`, ({ request }) => {
     const token = request.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
     const role = TOKENS[token];

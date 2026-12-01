@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Route, Routes } from "react-router";
 import { RequireRole } from "./auth/RequireRole";
 import { AppLayout } from "./layouts/AppLayout";
-import { ComingSoon } from "./screens/ComingSoon";
+import { ClaimReview } from "./screens/assessor/ClaimReview";
+import { ClaimsQueue } from "./screens/assessor/ClaimsQueue";
 import { ClaimDetails } from "./screens/policyholder/ClaimDetails";
 import { DocumentsStep } from "./screens/policyholder/DocumentsStep";
 import { IncidentStep } from "./screens/policyholder/IncidentStep";
@@ -11,7 +12,7 @@ import { ReviewStep } from "./screens/policyholder/ReviewStep";
 import { Landing } from "./screens/public/Landing";
 import { NotFound } from "./screens/public/NotFound";
 
-// PRD 7.2 routes. Assessor screens show a development placeholder until B10.
+// PRD 7.2 routes.
 
 const policyholder = (screen: ReactNode) => <RequireRole role="Policyholder">{screen}</RequireRole>;
 const assessor = (screen: ReactNode) => <RequireRole role="Assessor">{screen}</RequireRole>;
@@ -29,14 +30,8 @@ export function AppRoutes() {
         <Route path="claims/:id/edit/review" element={policyholder(<ReviewStep />)} />
         <Route path="claims/:id" element={policyholder(<ClaimDetails />)} />
 
-        <Route
-          path="assessor"
-          element={assessor(<ComingSoon title="Claims queue" milestone="B10" />)}
-        />
-        <Route
-          path="assessor/claims/:id"
-          element={assessor(<ComingSoon title="Claim review" milestone="B10" />)}
-        />
+        <Route path="assessor" element={assessor(<ClaimsQueue />)} />
+        <Route path="assessor/claims/:id" element={assessor(<ClaimReview />)} />
 
         <Route path="*" element={<NotFound />} />
       </Route>

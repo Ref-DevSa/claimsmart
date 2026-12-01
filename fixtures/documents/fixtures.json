@@ -1,5 +1,5 @@
 {
-  "_note": "FICTIONAL demo documents (PRD 8.4, BR18). Suppliers, VAT numbers, addresses and people are made up. 'truth' is what is printed on each document; B11 (T-AZ-4) checks the real AI against it.",
+  "_note": "FICTIONAL demo documents (PRD 8.4, BR18). Suppliers, VAT numbers, addresses and people are made up. 'truth' is what is printed on each document; B11 (T-AZ-4) checks the real AI against it. Photos are simple generated placeholder pictures (no people, no number plates).",
   "documents": [
     {
       "id": "glass-quote",
@@ -92,6 +92,54 @@
       "customer": "Lerato Mokoena, 12 Vilakazi Street, Soweto"
     },
     {
+      "id": "windscreen-quote-sep",
+      "file": "windscreen-quote-sep.pdf",
+      "title": "QUOTATION",
+      "truth": {
+        "supplier": "Demo Glass Fitment (Pty) Ltd",
+        "documentDate": "2026-09-11",
+        "totalAmount": 320000,
+        "description": "Replace windscreen, VW Polo 2019, incl. fitment"
+      },
+      "lines": [
+        ["Windscreen, VW Polo 2019 (aftermarket)", 243478],
+        ["Fitment", 34783]
+      ],
+      "customer": "Lerato Mokoena, 12 Vilakazi Street, Soweto"
+    },
+    {
+      "id": "glass-quote-2",
+      "file": "glass-quote-2.pdf",
+      "title": "QUOTATION",
+      "truth": {
+        "supplier": "Demo Glass Fitment (Pty) Ltd",
+        "documentDate": "2026-11-29",
+        "totalAmount": 485000,
+        "description": "Replace windscreen, VW Polo 2019, incl. fitment"
+      },
+      "lines": [
+        ["Windscreen, VW Polo 2019 (OEM equivalent)", 365217],
+        ["Fitment and urethane kit", 56522]
+      ],
+      "customer": "Lerato Mokoena, 12 Vilakazi Street, Soweto"
+    },
+    {
+      "id": "damp-repair-quote",
+      "file": "damp-repair-quote.pdf",
+      "title": "QUOTATION",
+      "truth": {
+        "supplier": "Demo Coastal Builders CC",
+        "documentDate": "2026-09-24",
+        "totalAmount": 4500000,
+        "description": "Damp proofing and replastering of bedroom wall"
+      },
+      "lines": [
+        ["Damp proofing, bedroom wall", 2608696],
+        ["Replaster and paint", 1304348]
+      ],
+      "customer": "Sipho Ndlovu, 8 Marine Drive, Durban North"
+    },
+    {
       "id": "unreadable-scan",
       "file": "unreadable-scan.pdf",
       "title": "(blurry scan)",
@@ -99,6 +147,24 @@
       "lines": [],
       "customer": "",
       "_note": "The mock AI cannot read this one: shows the manual-entry path (BR17)."
+    }
+  ],
+  "photos": [
+    {
+      "file": "crack-photo.png",
+      "scene": "windscreen"
+    },
+    {
+      "file": "tv-damage.png",
+      "scene": "tv"
+    },
+    {
+      "file": "roof-damage.png",
+      "scene": "roof"
+    },
+    {
+      "file": "damp-wall.png",
+      "scene": "wall"
     }
   ]
 }

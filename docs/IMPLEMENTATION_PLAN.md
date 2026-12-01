@@ -758,6 +758,13 @@ As built (question 23): `src/api/` (types, claims calls and React Query hooks, p
 
 **Manual checks:** do Flows B and C on a laptop at 1280 px and at 1024 px (panels stack).
 
+As built (question 24): `src/api/assessor.ts` (queue, summary, start review, decide); `src/components/DocumentViewer.tsx` (a tab per document, a fresh 5-minute link each time, PDFs in an `<iframe>`, photos as `<img>`, "Open in a new tab"); `src/screens/assessor/` (ClaimsQueue S7, ClaimReview S8, DecisionModal M4). API: `src/seed/seedFiles.ts` puts the fictional files behind the seeded documents at every start (memory and Azurite storage, never production or Azure); the files route lets only the web app frame documents. Fixtures: three new PDFs and four PNG photos.
+
+- [x] Tests written, run, and failed for the expected reason (assessor screens were placeholders)
+- [x] `npm run check` passed: 495/495 tests, 95% lines; e2e 6/6
+- [x] Chromium smoke test against the real API: Johan's queue (4 open claims), filter in the web address, Start review, photo opens, Approve R 4 850,00 with live "Amount payable: R 3 850,00" (glass excess), Request more info on CS-2026-000119
+- [ ] Owner: Flows B and C at 1280 px and 1024 px; open a PDF in real Chrome or Edge
+
 **Commit message:** `B10: Assessor screens` → **STOP**
 
 ---
@@ -856,6 +863,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | B7 | Passed: lint, typecheck, secret scan, 368/368 tests, coverage 98% lines, build | No new libraries. API complete (B0 to B7). Flows B and C smoke test passed |
 | 01 Dec 2026 | B8 | Passed: lint, typecheck, secret scan, 432/432 tests, coverage 98% lines, build; e2e 6/6 | Installed: tailwindcss 4.3.5, @tailwindcss/vite 4.3.5, react-router 8.5.3, @tanstack/react-query 5.108.4, @testing-library/user-event 14.6.13, msw 3.0.8, @playwright/test 1.65.1, @axe-core/playwright 4.14.1; Chromium for Playwright. Website on port 5180 |
 | 01 Dec 2026 | B9 | Passed: lint, typecheck, secret scan, 469/469 tests, coverage 96% lines, build; e2e 6/6 | No new libraries. Chromium smoke test of Flow A with a real upload passed |
+| 01 Dec 2026 | B10 | Passed: lint, typecheck, secret scan, 495/495 tests, coverage 95% lines, build; e2e 6/6 | No new libraries. Chromium smoke test of Flows B and C passed after fixing the document frame headers (question 24e) |
 
 ## 18. Clarifications needed
 
@@ -876,6 +884,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 24 | B10 build choices | 10.1, 12, B10 | (a) The API stores the fictional files behind the seeded documents at every start outside production (memory storage forgets files on restart); Azure uploads are B11's job. (b) Seeded photos are PNG images drawn by `scripts/make-fixtures.mjs` (no image library). (c) S7 opens on open claims (Submitted, In review, More info needed); "All claims" shows the rest (question 21e). (d) Only the assessor holding the review sees "Make a decision"; others see "Take over review" (question 21b). (e) The document link route sends `frame-ancestors 'self' <WEB_ORIGIN>` and no X-Frame-Options, so S8 can show PDFs in a frame and no other site can; found by the Chromium smoke test. Blob Storage links in B11 don't carry these headers. (f) Image zoom is left to "Open in a new tab" for now (01 Dec 2026) | Answered (owner can change) |
 | 23 | B9 build choices | 7.3, 12, B9 | (a) Screen tests run against an in-memory fake API (MSW) with the same shapes and rules; the real API's own tests cover the server. (b) Vitest's jsdom can't send multipart bodies ("cannot read the bytes of a jsdom Blob"), so in screen tests the upload call goes straight to the fake store; the real multipart upload is covered by the API tests and the Chromium smoke test. (c) S3 shows warnings (late, duplicate) after the first save and continues on the second click, so people see them once without being blocked. (d) S4 checks file type and size before uploading (friendly early message); the API checks again by content. (e) Opening the site on a phone over Wi-Fi needs Vite's `--host` and the computer's address in `WEB_ORIGIN`; left for the owner to switch on when wanted. (f) "Ask the claims assistant" (F10) is not shown until B13 (01 Dec 2026) | Answered |
 | 22 | B8 build choices | 4.1, 7, B8 | (a) Owner chose to build from the approved design preview instead of waiting for Stitch exports (01 Dec 2026); Stitch exports, if added to `/design`, are compared later. (b) Font: Inter if the device has it, otherwise the system font; **owner approved self-hosting Inter (01 Dec 2026): `@fontsource-variable/inter` 5.3.0 (SIL Open Font License) added to 4.1; T-SETUP-10 checks it**. (c) The website runs on **port 5180**, not Vite's usual 5173, because the owner's `melsoft-learn` project uses 5173; `WEB_ORIGIN` changed to match. (d) React Router 8 and MSW 3 (new major versions) were checked in their own changelogs and types before use; MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`. (e) `scripts/dev.mjs` gives the apps no stdin, because `tsx watch` never starts with an open input pipe. (f) In mock mode S1's "Sign in" takes you to the demo accounts (no passwords); B11 replaces this with Entra. (g) T-SETUP-6's file was replaced by `app.test.tsx` (Windows file names ignore case); the T-SETUP-6 check now lives in `components.test.tsx` | Answered |
 | 21 | B7 build choices | 10.1, B7, B10 | (a) Queue filters live in the web address: `?status=Submitted,InReview&claimType=…&assigned=me&q=…&sort=oldest|newest|amountHigh|amountLow&page=N`; 20 per page; search matches claim numbers literally. (b) Only the assessor holding the review may decide; others must take it over (`{"takeOver": true}`), which writes a ReviewTakenOver event hidden from the policyholder. (c) New codes: `REVIEW_TAKEN` (PRD E2 wording), `INVALID_DECISION` ("The approved amount can't be more than the sum insured of R x."). (d) "Decided this week" counts Approved and Rejected claims decided since Monday 00:00 South African time. (e) The API's default queue is every non-Draft claim, oldest first (US13); the S7 screen (B10) will open filtered to open claims (Submitted, In review, More info needed) so finished claims don't sit at the top. (f) Queue sorts use single-field indexes (Cosmos DB needs an index per sorted field) (01 Dec 2026) | Answered (owner can change) |
@@ -901,6 +910,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v2.3 | 01 Dec 2026 | B10 done; question 24 | B10 build |
 | v2.2 | 01 Dec 2026 | B9 done; question 23 | B9 build |
 | v2.1 | 01 Dec 2026 | Question 22b answered: Inter self-hosted; T-SETUP-10 added | Owner approval |
 | v2.0 | 01 Dec 2026 | B8 done; question 22; website port 5180 | B8 build |
