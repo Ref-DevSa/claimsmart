@@ -49,6 +49,24 @@ describe("config: settings are checked when the API starts", () => {
     );
   });
 
+  it("allows MONGODB_URI=memory for local development (in-memory demo database)", () => {
+    expect(loadConfig({ ...valid, MONGODB_URI: "memory" }).MONGODB_URI).toBe("memory");
+  });
+
+  it("refuses MONGODB_URI=memory in production", () => {
+    expect(() =>
+      loadConfig({
+        ...valid,
+        NODE_ENV: "production",
+        AUTH_MODE: "entra",
+        MONGODB_URI: "memory",
+        ENTRA_TENANT_ID: "t",
+        ENTRA_TENANT_SUBDOMAIN: "s",
+        ENTRA_API_CLIENT_ID: "c",
+      }),
+    ).toThrow(/MONGODB_URI=memory is not allowed in production/);
+  });
+
   it("needs the Entra settings when AUTH_MODE is entra", () => {
     expect(() => loadConfig({ ...valid, AUTH_MODE: "entra" })).toThrow(/ENTRA_TENANT_ID/);
   });

@@ -1,5 +1,6 @@
 import { createApp } from "./app";
 import { ConfigError, loadConfig, type Config } from "./config";
+import { connectDb } from "./db/connection";
 import { createLogger } from "./logger";
 
 // The only file that starts the server. Everything else is testable without a port.
@@ -15,8 +16,27 @@ try {
 }
 
 const logger = createLogger({ level: config.NODE_ENV === "production" ? "info" : "debug" });
-const app = createApp({ config, logger });
 
+let databaseUri = config.MONGODB_URI;
+if (databaseUri === "memory") {
+  // Local development without installing MongoDB: start a throw-away database
+  // and load the fictional demo data. Every restart begins with fresh data.
+  // (The packages are only needed in development, so they are loaded here.)
+  const { MongoMemoryServer } = await import("mongodb-memory-server");
+  const mongo = await MongoMemoryServer.create();
+  databaseUri = mongo.getUri("claimsmart");
+  process.on("exit", () => void mongo.stop());
+}
+
+await connectDb(databaseUri, logger);
+
+if (config.MONGODB_URI === "memory") {
+  const { seedDatabase } = await import("./seed/seed");
+  await seedDatabase();
+  logger.info("Using an in-memory database with fresh fictional demo data");
+}
+
+const app = createApp({ config, logger });
 app.listen(config.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error }, "API could not start");

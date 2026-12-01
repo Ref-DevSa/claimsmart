@@ -549,7 +549,17 @@ Also added: T-API-3 (malformed JSON → 400, body over 100 KB → 413) and `free
 
 **Build:** models, `counters`, `db.ts` (connect, retry on 16500/429), `seed/` with data files and `createIndexes` first (8.2), `npm run seed`. Local MongoDB for dev: mongodb-memory-server started by `npm run dev` (no install needed).
 
+As built (question 16): `db/connection.ts` (not `db.ts`); T-DB-9 added (Cosmos retry); seed refuses a non-local database without `--yes-reset-remote`; seed data typed with the shared unions so a typo fails at compile time. Dev database: the owner's local MongoDB service by default, or `MONGODB_URI=memory` for a throw-away database that seeds itself on start.
+
+- [x] Tests written, run, and failed for the expected reason (missing modules)
+- [x] Code written; 115/115 tests pass; API line coverage 97%
+- [x] `npm run check` passes
+- [x] Agent smoke test: `npm run seed` loaded 5 users, 4 policies, 8 claims (every status and flag), 11 documents, 23 events into local MongoDB; dev server starts against local MongoDB and against `memory`
+
 **Manual checks:** `npm run seed`, then open the data with MongoDB for VS Code or Compass and find Lerato's two policies.
+
+- [ ] Owner opened the `claimsmart` database in Compass (or MongoDB for VS Code) and found Lerato's two policies
+- [ ] Owner tried to edit a claim event in Compass, and understood why the app (not the database) blocks it until B11 (see question 16)
 
 **Commit message:** `B2: Database models and seed data` → **STOP**
 
@@ -769,6 +779,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | Phase 2 (plan) | n/a | Docs checked: Cosmos DB free tier (learn.microsoft.com/azure/cosmos-db/free-tier, updated 27 Apr 2026); Azure DocumentDB free tier not in South Africa North (learn.microsoft.com/azure/cosmos-db/mongodb/vcore/free-tier, updated 2 Jun 2026); Content Understanding regions (…/content-understanding/language-region-support, updated 19 Oct 2026); `@azure/ai-content-understanding` readme (updated 27 Apr 2026, built against 1.1.0; `prebuilt-invoice` needs gpt-4.1 and text-embedding-3-large deployments); Document Intelligence invoice locales (no en-ZA, no ZAR; updated 19 Oct 2026) |
 | 01 Dec 2026 | B0 | Passed: lint, typecheck, secret scan, 30/30 tests, coverage 100% lines, build | Node 24.14.0, npm 11.9.0. Installed: typescript 6.0.3, vitest 5.1.2, @vitest/coverage-v8 5.1.2, eslint 10.16.0, typescript-eslint 8.74.0, prettier 3.10.1, mongoose 9.13.1, mongodb-memory-server 11.4.0, react 19.3.1, react-dom 19.3.1, vite 8.4.0, @vitejs/plugin-react 6.3.0, @testing-library/react 16.3.3, @testing-library/jest-dom 8.0.0, jsdom 29.1.1. Repository tests in tests/repo/. Vitest run from uppercase C: path |
 | 01 Dec 2026 | B1 | Passed: lint, typecheck, secret scan, 57/57 tests, coverage 98% lines (api), build | Installed: express 5.3.0, helmet 8.3.0, cors 2.8.6, express-rate-limit 8.7.5, pino 10.4.0, pino-http 11.0.0, zod 4.6.7, supertest 7.3.2, tsx 4.23.15. Settings loaded with node --env-file-if-exists (no dotenv needed). Known limit: zod checks the conditional settings (e.g. MOCK_AUTH_SIGNING_KEY) only after the basic ones are fixed, so a second start may show more |
+| 01 Dec 2026 | B2 | Passed: lint, typecheck, secret scan, 115/115 tests, coverage 97% lines (api), build | No new libraries (mongoose 9.13.1 and mongodb-memory-server 11.4.0 from B0). Mongoose 9: use returnDocument: "after" (the new option is deprecated). mongodb-memory-server binary cache shared via apps/api package.json config. Local MongoDB 8.3 service seeded: 5 users, 4 policies, 8 claims, 11 documents, 23 events |
 
 ## 18. Clarifications needed
 
@@ -789,6 +800,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 16 | B2 build choices | 8.2, 8.5, B2 | (a) Dev database: the owner already runs MongoDB 8.3 locally, so `.env` uses `mongodb://127.0.0.1:27017/claimsmart`; `memory` stays available. (b) Unique claim number index is **sparse** (Drafts have no number); Cosmos DB support for this is checked in B11 (T-AZ-3). (c) Claim events are protected by the app (Mongoose hooks); someone with direct database access could still change them. In Azure (B11 / Phase 5) the API's database user should only be allowed to insert into `claimevents` where Cosmos supports it, otherwise this stays a documented limit. (d) PRD says Excess > 0; built that way, pending the glass excess question (Q8) (01 Dec 2026) | Answered (owner can change) |
 | 15 | Wording of API-only errors the PRD doesn't cover (invalid JSON, too large, rate limited, validation failed) | 10.1, B1 | API messages are for developers; the screens show PRD wording, chosen by the error `code` (e.g. `VALIDATION_FAILED` → field messages from PRD 12.2). Codes: `NOT_FOUND`, `INTERNAL`, `INVALID_JSON`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`, `VALIDATION_FAILED` (01 Dec 2026, B1) | Answered (owner can change) |
 | 14 | Node version: plan said 22; the computer has 24.14 | 4.1, 4.2, T-SETUP-1 | Accept 22 or 24 (both LTS). Deployment version pinned in Phase 5 after checking App Service support (01 Dec 2026) | Answered |
 
@@ -806,6 +818,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v1.3 | 01 Dec 2026 | B2 done; question 16; T-DB-9 added | B2 build |
 | v1.2 | 01 Dec 2026 | B1 done; question 15 (API error codes); T-API-3 added | B1 build |
 | v1.1 | 01 Dec 2026 | Node 22 or 24 accepted (question 14); B0 done; repository tests in `tests/repo/` | B0 build |
 | v1.0 | 01 Dec 2026 | First version | Generated from PRD v0.2 after checking Azure docs |

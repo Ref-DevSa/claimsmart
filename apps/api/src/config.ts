@@ -31,6 +31,15 @@ const schema = z
         ctx.addIssue({ code: "custom", path: [path], message: `is required when ${why}` });
     };
 
+    // "memory" = a throw-away database with fresh demo data, for local development only.
+    if (c.MONGODB_URI === "memory" && c.NODE_ENV === "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["MONGODB_URI"],
+        message: "MONGODB_URI=memory is not allowed in production.",
+      });
+    }
+
     if (c.AUTH_MODE === "mock") {
       // T-SEC-12: mock sign-in can never run in production.
       if (c.NODE_ENV === "production") {
@@ -76,7 +85,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     // Only setting names and rules are shown, never the values (they may be secret).
     const problems = result.error.issues.map((issue) => {
       const name = issue.path.join(".") || "settings";
-      return issue.message.startsWith(name) || issue.message.startsWith("AUTH_MODE=")
+      return issue.message.startsWith(name) || /^[A-Z_]+=/.test(issue.message)
         ? `- ${issue.message}`
         : `- ${name}: ${issue.message}`;
     });
