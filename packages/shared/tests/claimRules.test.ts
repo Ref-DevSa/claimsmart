@@ -5,6 +5,7 @@ import {
   isClaimedAmountAllowed,
   isLateNotification,
   missingDocuments,
+  requiredDocuments,
 } from "../src/claimRules";
 import { daysBetween, formatDate, todayInSouthAfrica } from "../src/dates";
 
@@ -97,5 +98,15 @@ describe("PRD 4.2 documents required to submit", () => {
 
   it("contents needs an invoice or quote", () => {
     expect(missingDocuments("HouseholdContents", ["Photo"])).toEqual(["a quote or invoice"]);
+  });
+});
+
+describe("PRD 4.2 the full list of required documents (S4 checklist)", () => {
+  it("lists every requirement for a claim type, in order", () => {
+    expect(requiredDocuments("MotorAccident").map((r) => r.label)).toEqual([
+      "a quote or invoice",
+      "a photo of the damage",
+    ]);
+    expect(requiredDocuments("MotorTheft")[0]!.anyOf).toEqual(["PoliceReport"]);
   });
 });

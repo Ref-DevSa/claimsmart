@@ -40,7 +40,7 @@ export function isClaimedAmountAllowed(claimedCents: number, sumInsuredCents: nu
 // PRD 4.2: documents needed before a claim can be submitted. Each requirement is
 // met by ANY of its document types. Labels complete the sentence
 // "Before you can submit, please add: ..." (S5 design).
-interface Requirement {
+export interface Requirement {
   anyOf: DocType[];
   label: string;
 }
@@ -55,6 +55,11 @@ const REQUIRED_DOCUMENTS: Record<ClaimType, Requirement[]> = {
   HouseholdBuilding: [QUOTE_OR_INVOICE, PHOTO],
   HouseholdContents: [QUOTE_OR_INVOICE],
 };
+
+/** Every document requirement for a claim type (S4 checklist). */
+export function requiredDocuments(claimType: ClaimType): ReadonlyArray<Readonly<Requirement>> {
+  return REQUIRED_DOCUMENTS[claimType];
+}
 
 /** Labels of the required documents still missing; empty when the claim can be submitted. */
 export function missingDocuments(claimType: ClaimType, uploaded: DocType[]): string[] {

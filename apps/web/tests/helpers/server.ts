@@ -28,6 +28,9 @@ const TOKENS: Record<string, keyof typeof people> = {
 };
 
 export const handlers = [
+  // Empty lists unless a test sets up claims (tests/helpers/fakeClaimsApi.ts).
+  http.get(`${API}/policies`, () => HttpResponse.json([])),
+  http.get(`${API}/claims`, () => HttpResponse.json([])),
   http.get(`${API}/me`, ({ request }) => {
     const token = request.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
     const role = TOKENS[token];

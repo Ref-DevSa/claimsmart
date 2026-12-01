@@ -731,7 +731,18 @@ As built (question 22): design source = the approved preview canvas (claude.ai/a
 
 **Build:** screens and modals; the claim wizard saves the Draft on every step; S4 polls extraction; offline banner disables submit.
 
+As built (question 23): `src/api/` (types, claims calls and React Query hooks, polling every 2 s while the AI reads), `src/screens/policyholder/` (MyClaims S2, IncidentStep S3, DocumentsStep S4, ReviewStep S5, ClaimDetails S6 with M2 withdraw and M3 reply, `useDraft` guard for T-NAV-4), components ExtractionCard, DocumentUpload, DocumentPreview (M1), Timeline; shared `requiredDocuments()`; screen tests use an in-memory fake API (`tests/helpers/fakeClaimsApi.ts`).
+
+- [x] Tests written, run, and failed for the expected reason (screens were placeholders)
+- [x] Code written; 469/469 tests pass (101 web); browser checks 6/6
+- [x] `npm run check` passes
+- [x] Agent smoke test in Chromium on a phone size against the real API: S2 → start a contents claim → S3 saved → S4 REAL upload of `tv-invoice.pdf`, AI suggests R 12 099,00 (low confidence) → corrected to R 12 999,00, others confirmed → S5 claimed amount R 12 999,00 → submitted CS-2026-000125 → S6 of CS-2026-000123 shows the assessor's request and timeline. Demo data re-seeded afterwards
+
 **Manual checks:** on your phone (computer's Wi-Fi address) do Flow A with a fixture quote; check every Status on S6 using the seeded claims; screen reader spot-check on S4 (NVDA or TalkBack).
+
+- [ ] Owner did Flow A in the browser with `fixtures/documents/tv-invoice.pdf` (or `glass-quote.pdf`)
+- [ ] Owner opened each seeded claim on S6 (Approved, Rejected, Withdrawn, In review, More info needed)
+- [ ] Optional: phone on the same Wi-Fi (needs `--host`, see question 23e) and a screen reader spot-check on S4
 
 **Commit message:** `B9: Policyholder screens` → **STOP**
 
@@ -844,6 +855,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | B6 | Passed: lint, typecheck, secret scan, 335/335 tests, coverage 97% lines, build | No new libraries. 7 fixture PDFs generated. Smoke test passed (TV invoice correction flow) |
 | 01 Dec 2026 | B7 | Passed: lint, typecheck, secret scan, 368/368 tests, coverage 98% lines, build | No new libraries. API complete (B0 to B7). Flows B and C smoke test passed |
 | 01 Dec 2026 | B8 | Passed: lint, typecheck, secret scan, 432/432 tests, coverage 98% lines, build; e2e 6/6 | Installed: tailwindcss 4.3.5, @tailwindcss/vite 4.3.5, react-router 8.5.3, @tanstack/react-query 5.108.4, @testing-library/user-event 14.6.13, msw 3.0.8, @playwright/test 1.65.1, @axe-core/playwright 4.14.1; Chromium for Playwright. Website on port 5180 |
+| 01 Dec 2026 | B9 | Passed: lint, typecheck, secret scan, 469/469 tests, coverage 96% lines, build; e2e 6/6 | No new libraries. Chromium smoke test of Flow A with a real upload passed |
 
 ## 18. Clarifications needed
 
@@ -864,6 +876,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 23 | B9 build choices | 7.3, 12, B9 | (a) Screen tests run against an in-memory fake API (MSW) with the same shapes and rules; the real API's own tests cover the server. (b) Vitest's jsdom can't send multipart bodies ("cannot read the bytes of a jsdom Blob"), so in screen tests the upload call goes straight to the fake store; the real multipart upload is covered by the API tests and the Chromium smoke test. (c) S3 shows warnings (late, duplicate) after the first save and continues on the second click, so people see them once without being blocked. (d) S4 checks file type and size before uploading (friendly early message); the API checks again by content. (e) Opening the site on a phone over Wi-Fi needs Vite's `--host` and the computer's address in `WEB_ORIGIN`; left for the owner to switch on when wanted. (f) "Ask the claims assistant" (F10) is not shown until B13 (01 Dec 2026) | Answered |
 | 22 | B8 build choices | 4.1, 7, B8 | (a) Owner chose to build from the approved design preview instead of waiting for Stitch exports (01 Dec 2026); Stitch exports, if added to `/design`, are compared later. (b) Font: Inter if the device has it, otherwise the system font; **owner approved self-hosting Inter (01 Dec 2026): `@fontsource-variable/inter` 5.3.0 (SIL Open Font License) added to 4.1; T-SETUP-10 checks it**. (c) The website runs on **port 5180**, not Vite's usual 5173, because the owner's `melsoft-learn` project uses 5173; `WEB_ORIGIN` changed to match. (d) React Router 8 and MSW 3 (new major versions) were checked in their own changelogs and types before use; MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`. (e) `scripts/dev.mjs` gives the apps no stdin, because `tsx watch` never starts with an open input pipe. (f) In mock mode S1's "Sign in" takes you to the demo accounts (no passwords); B11 replaces this with Entra. (g) T-SETUP-6's file was replaced by `app.test.tsx` (Windows file names ignore case); the T-SETUP-6 check now lives in `components.test.tsx` | Answered |
 | 21 | B7 build choices | 10.1, B7, B10 | (a) Queue filters live in the web address: `?status=Submitted,InReview&claimType=…&assigned=me&q=…&sort=oldest|newest|amountHigh|amountLow&page=N`; 20 per page; search matches claim numbers literally. (b) Only the assessor holding the review may decide; others must take it over (`{"takeOver": true}`), which writes a ReviewTakenOver event hidden from the policyholder. (c) New codes: `REVIEW_TAKEN` (PRD E2 wording), `INVALID_DECISION` ("The approved amount can't be more than the sum insured of R x."). (d) "Decided this week" counts Approved and Rejected claims decided since Monday 00:00 South African time. (e) The API's default queue is every non-Draft claim, oldest first (US13); the S7 screen (B10) will open filtered to open claims (Submitted, In review, More info needed) so finished claims don't sit at the top. (f) Queue sorts use single-field indexes (Cosmos DB needs an index per sorted field) (01 Dec 2026) | Answered (owner can change) |
 | 20 | B6 build choices | 8.5, 10.1, 10.3, B6 | (a) Fixture PDFs are written by `scripts/make-fixtures.mjs` (no PDF library); each has a hidden line `%ClaimSmart-Fixture: <id>` the mock AI recognises; B11 checks the real AI against `fixtures.json` "truth". (b) The mock misreads the TV invoice total (R 12 099,00, confidence 0.62) on purpose, and cannot read `unreadable-scan.pdf`. Other files get a clearly-labelled low-confidence demo answer. (c) AI output is treated as untrusted: only the four fields, right value types and confidence 0 to 1 are kept; the runner writes only the document's `extraction`, never the claim; re-reading never replaces a confirmed value. (d) Confirming invoice/quote fields sets the Draft's claimed amount to the sum of confirmed totals; the person may lower it, not raise it above that total (new message: "The amount can't be more than the total of your confirmed documents (R x)."). (e) Submit checks confirmation FIRST, so the message is the helpful one. (f) New codes: `UNCONFIRMED_FIELDS` (PRD wording), `EXTRACTION_NOT_APPLICABLE`, `EXTRACTION_IN_PROGRESS`, `EXTRACTION_NOT_RETRYABLE`. (g) Seeded documents have no stored file yet; their files are added for the screens in B10 (01 Dec 2026) | Answered (owner can change) |
@@ -888,6 +901,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v2.2 | 01 Dec 2026 | B9 done; question 23 | B9 build |
 | v2.1 | 01 Dec 2026 | Question 22b answered: Inter self-hosted; T-SETUP-10 added | Owner approval |
 | v2.0 | 01 Dec 2026 | B8 done; question 22; website port 5180 | B8 build |
 | v1.9 | 01 Dec 2026 | B7 done; question 21 | B7 build |
