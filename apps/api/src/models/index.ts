@@ -20,3 +20,9 @@ export async function ensureIndexes(): Promise<void> {
     await model.createIndexes();
   }
 }
+
+export type { ClaimRecord } from "./Claim";
+export type { ClaimDocumentRecord } from "./ClaimDocument";
+export type { ClaimEventRecord } from "./ClaimEvent";
+export type { PolicyRecord } from "./Policy";
+export type { UserRecord } from "./User";

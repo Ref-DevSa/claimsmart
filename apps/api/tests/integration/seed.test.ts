@@ -97,6 +97,22 @@ describe("T-US19-1 seed data (PRD 8.4)", () => {
     expect(total.changedByPolicyholder).toBe(true);
   });
 
+  it("gives motor policies a glass excess (Lerato R 1 000, Anika R 750)", async () => {
+    const motor = await Policy.find({ type: "Motor" }).sort({ policyNumber: 1 }).lean();
+    expect(motor.map((p) => [p.policyNumber, p.glassExcessCents])).toEqual([
+      ["MOT-100234", 100_000],
+      ["MOT-100990", 75_000],
+    ]);
+  });
+
+  it("works out the approved windscreen claim with the glass excess (BR7)", async () => {
+    const claim = await Claim.findOne({ claimNumber: "CS-2026-000098" }).lean();
+    expect(claim!.decision).toMatchObject({
+      approvedAmountCents: 320_000,
+      amountPayableCents: 220_000,
+    });
+  });
+
   it("sets the claim number counter so new claims continue after the seed data", async () => {
     expect(await nextClaimNumber(2026)).toBe("CS-2026-000125");
   });

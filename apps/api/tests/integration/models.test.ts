@@ -23,6 +23,7 @@ const validMotorPolicy = (ownerId = id()) => ({
   coverEnd: new Date("2027-02-28"),
   sumInsuredCents: 22_000_000,
   excessCents: 500_000,
+  glassExcessCents: 100_000,
   insuredItem: { make: "VW", model: "Polo", year: 2019, registration: "CA 123-456" },
 });
 
@@ -85,9 +86,42 @@ describe("T-DB-2 policies", () => {
     const household = {
       ...validMotorPolicy(),
       type: "Household",
+      // PRD v0.3: only Motor policies have a glass excess.
+      glassExcessCents: undefined,
       insuredItem: { address: "12 Vilakazi Street, Soweto", cover: "Contents" },
     };
     expect(await invalidPaths(new Policy(household))).toEqual([]);
+  });
+
+  describe("T-DB-2b glass excess (PRD v0.3)", () => {
+    it("motor policies must have one", async () => {
+      const bad = { ...validMotorPolicy(), glassExcessCents: undefined };
+      expect(await invalidPaths(new Policy(bad))).toEqual(["glassExcessCents"]);
+    });
+
+    it("may be R0 (e.g. when the insurer's glass partner is used)", async () => {
+      expect(
+        await invalidPaths(new Policy({ ...validMotorPolicy(), glassExcessCents: 0 })),
+      ).toEqual([]);
+    });
+
+    it("must be whole cents and not more than the main excess", async () => {
+      expect(
+        await invalidPaths(new Policy({ ...validMotorPolicy(), glassExcessCents: 600_000 })),
+      ).toEqual(["glassExcessCents"]);
+      expect(
+        await invalidPaths(new Policy({ ...validMotorPolicy(), glassExcessCents: 10.5 })),
+      ).toEqual(["glassExcessCents"]);
+    });
+
+    it("household policies must not have one", async () => {
+      const bad = {
+        ...validMotorPolicy(),
+        type: "Household",
+        insuredItem: { address: "1 Main Road", cover: "Building" },
+      };
+      expect(await invalidPaths(new Policy(bad))).toEqual(["glassExcessCents"]);
+    });
   });
 
   it("money must be whole cents above zero", async () => {

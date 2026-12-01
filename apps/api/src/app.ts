@@ -13,7 +13,9 @@ import {
   userRateLimiter,
   type RateLimitOptions,
 } from "./middleware/rateLimit";
+import { claimsRouter } from "./routes/claims";
 import { devTokenRouter } from "./routes/devToken";
+import { policiesRouter } from "./routes/policies";
 import { healthRouter } from "./routes/health";
 import { meRouter } from "./routes/me";
 import { createTokenVerifier, type TokenVerifier } from "./services/auth";
@@ -62,6 +64,8 @@ export function createApp({
   // so unknown paths still answer 404 and every real route answers 401 without a token.
   const signedIn = [authenticate(verifier), userRateLimiter(userRateLimit)];
   app.use("/api/me", signedIn, meRouter);
+  app.use("/api/policies", signedIn, policiesRouter);
+  app.use("/api/claims", signedIn, claimsRouter);
 
   app.use(notFound);
   app.use(errorHandler(logger));

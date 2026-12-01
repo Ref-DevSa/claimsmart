@@ -614,7 +614,16 @@ As built (question 17): extra tests for unsigned (`alg: none`) and non-JWT token
 
 **Build:** `packages/shared` (`statusMachine`, `money`, `claimRules`, zod schemas), `claimService`, `routes/policies.ts`, `routes/claims.ts`. Also: `Policy.glassExcessCents` (PRD 10.1) and seed values (Lerato R 1 000, Anika R 750); claim CS-2026-000098 then pays R 2 200 (R 3 200 − R 1 000) and its assessor comment is updated to match.
 
+As built (question 18): shared `dates.ts`, `money.ts` (formatRand, parseRand, amountPayable, applicableExcess), `statusMachine.ts`, `claimRules.ts`, `schemas/claims.ts`; API `services/claims/` (claimService, claimDto, errors), `routes/claims.ts`, `routes/policies.ts`; `Policy.glassExcessCents` and seed values.
+
+- [x] Tests written, run, and failed for the expected reason (missing modules, missing routes, no glass excess)
+- [x] Code written; 265/265 tests pass; line coverage 98% overall (shared 100%)
+- [x] `npm run check` passes
+- [x] Agent smoke test (Flow A against local MongoDB, Node script): policies with glass excess; claims list with Action needed; Draft created with applicable excess R 1 000; update saved; submit refused with "Before you can submit, please add: a quote or invoice."; withdrawing an In review claim → 409; Sipho opening Lerato's claim → 404; CS-2026-000098 pays R 2 200; timeline of CS-2026-000123 in order
+
 **Manual checks:** with `requests.http`, walk Flow A on the API: create Draft → update → submit (refused: no documents yet, correct message).
+
+- [ ] Owner walked Flow A with `apps/api/requests.http` (requests 7 to 13)
 
 **Commit message:** `B4: Claims rules, status machine and policyholder API` → **STOP**
 
@@ -792,6 +801,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | B1 | Passed: lint, typecheck, secret scan, 57/57 tests, coverage 98% lines (api), build | Installed: express 5.3.0, helmet 8.3.0, cors 2.8.6, express-rate-limit 8.7.5, pino 10.4.0, pino-http 11.0.0, zod 4.6.7, supertest 7.3.2, tsx 4.23.15. Settings loaded with node --env-file-if-exists (no dotenv needed). Known limit: zod checks the conditional settings (e.g. MOCK_AUTH_SIGNING_KEY) only after the basic ones are fixed, so a second start may show more |
 | 01 Dec 2026 | B2 | Passed: lint, typecheck, secret scan, 115/115 tests, coverage 97% lines (api), build | No new libraries (mongoose 9.13.1 and mongodb-memory-server 11.4.0 from B0). Mongoose 9: use returnDocument: "after" (the new option is deprecated). mongodb-memory-server binary cache shared via apps/api package.json config. Local MongoDB 8.3 service seeded: 5 users, 4 policies, 8 claims, 11 documents, 23 events |
 | 01 Dec 2026 | B3 | Passed: lint, typecheck, secret scan, 140/140 tests, coverage 97% lines (api), build | Installed: jose 6.2.19. Mock tokens: HS256 only, issuer https://claimsmart.local/mock-issuer, audience api://claimsmart-api, 30 s clock tolerance, 1 hour expiry. Smoke test against local MongoDB passed |
+| 01 Dec 2026 | B4 | Passed: lint, typecheck, secret scan, 265/265 tests, coverage 98% lines, build | No new libraries. Local MongoDB re-seeded with glass excess. Flow A smoke test passed (Node script; PowerShell 5.1 mangles JSON arrays, so smoke tests use Node) |
 
 ## 18. Clarifications needed
 
@@ -812,6 +822,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 18 | B4 build choices | 10.1, B4 | (a) Error codes added: `CLAIM_NOT_FOUND`, `POLICY_NOT_FOUND`, `CLAIM_CHANGED` (409, PRD "This claim has changed. Please refresh." also used when a status change isn't allowed), `POLICY_NOT_ACTIVE`, `CLAIM_TYPE_NOT_ALLOWED`, `INVALID_CLAIM_DETAILS`, `INCOMPLETE_CLAIM`, `MISSING_DOCUMENTS`, `EMPTY_REPLY`. (b) PATCH answers `{ claim, notices }`; notices carry the PRD late-notification and duplicate wording. (c) A claim number taken by a submit that then loses a race is skipped, never reused (BR3 allows gaps). (d) Deleting a Draft keeps its "Created" event (the audit trail is never deleted). (e) Policy must be Active to *start* a claim (BR1); at submit only the incident date vs cover period counts (E7). (f) The "confirm every AI field" check (BR9) and the LowConfidence / ChangedByPolicyholder flags are added to submit in B6. (g) T-EDGE-3 is proven for two simultaneous withdrawals; withdraw vs assessor decision is added in B7 (01 Dec 2026) | Answered (owner can change) |
 | 17 | B3 build choices | 9.1, 10.1, B3 | (a) Each protected router is mounted on its own path with sign-in checked first, so unknown paths answer 404 (T-API-1) and every real route answers 401 without a token (T-SEC-1). (b) Rate limits: 300 a minute per IP address (outer limit, offices share one IP) plus 100 a minute per signed-in user (PRD 12.3). (c) The token is the source of truth for the role; a changed role in the token updates the stored user. (d) `AUTH_MODE=entra` starts but cannot sign anyone in until B11. (e) B11 must make Entra tokens carry `name` and `email` (optional claims), because the user record needs them (01 Dec 2026) | Answered (owner can change) |
 | 16 | B2 build choices | 8.2, 8.5, B2 | (a) Dev database: the owner already runs MongoDB 8.3 locally, so `.env` uses `mongodb://127.0.0.1:27017/claimsmart`; `memory` stays available. (b) Unique claim number index is **sparse** (Drafts have no number); Cosmos DB support for this is checked in B11 (T-AZ-3). (c) Claim events are protected by the app (Mongoose hooks); someone with direct database access could still change them. In Azure (B11 / Phase 5) the API's database user should only be allowed to insert into `claimevents` where Cosmos supports it, otherwise this stays a documented limit. (d) PRD says Excess > 0; built that way, pending the glass excess question (Q8) (01 Dec 2026) | Answered (owner can change) |
 | 15 | Wording of API-only errors the PRD doesn't cover (invalid JSON, too large, rate limited, validation failed) | 10.1, B1 | API messages are for developers; the screens show PRD wording, chosen by the error `code` (e.g. `VALIDATION_FAILED` → field messages from PRD 12.2). Codes: `NOT_FOUND`, `INTERNAL`, `INVALID_JSON`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`, `VALIDATION_FAILED` (01 Dec 2026, B1) | Answered (owner can change) |
@@ -831,6 +842,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v1.6 | 01 Dec 2026 | B4 done; question 18 | B4 build |
 | v1.5 | 01 Dec 2026 | Built from PRD v0.3; question 8 answered; glass excess tasks and tests (T-BR7-3, T-DB-2b) added to B4 | Owner's answers to PRD Q1 |
 | v1.4 | 01 Dec 2026 | B3 done; question 17; T-SEC-14b added | B3 build |
 | v1.3 | 01 Dec 2026 | B2 done; question 16; T-DB-9 added | B2 build |

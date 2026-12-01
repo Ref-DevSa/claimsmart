@@ -23,6 +23,13 @@ function insuredItemMatchesType(this: { type?: string }, item: Record<string, un
   return false;
 }
 
+function glassExcessIsValid(this: { type?: string; excessCents?: number }, value: number) {
+  if (this.type !== PolicyType.Motor) return false; // only reached when a value is set
+  if (!Number.isInteger(value) || value < 0) return false;
+  const excess = this.excessCents;
+  return !(Number.isInteger(excess) && (excess as number) > 0 && value > (excess as number));
+}
+
 const policySchema = new Schema(
   {
     policyNumber: { type: String, required: true, trim: true },
@@ -42,6 +49,20 @@ const policySchema = new Schema(
     },
     sumInsuredCents: { type: Number, required: true, validate: positiveCents },
     excessCents: { type: Number, required: true, validate: positiveCents },
+    // PRD v0.3: a separate, lower excess for windscreen claims. Motor policies only.
+    glassExcessCents: {
+      type: Number,
+      required: [
+        function (this: { type?: string }) {
+          return this.type === PolicyType.Motor;
+        },
+        "is required for motor policies",
+      ],
+      validate: {
+        validator: glassExcessIsValid,
+        message: "must be whole cents, not more than the excess, and motor only",
+      },
+    },
     insuredItem: {
       type: Schema.Types.Mixed,
       required: true,

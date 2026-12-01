@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import type { ClaimStatus } from "@claimsmart/shared";
+import {
+  amountPayable,
+  applicableExcess,
+  type ClaimStatus,
+  type PolicyType,
+} from "@claimsmart/shared";
 import mongoose, { type Types } from "mongoose";
 import {
   Claim,
@@ -56,7 +61,13 @@ export async function seedDatabase(): Promise<void> {
 
   const policyRecords = new Map<
     data.PolicyKey,
-    { _id: Types.ObjectId; ownerId: Types.ObjectId; excessCents: number }
+    {
+      _id: Types.ObjectId;
+      ownerId: Types.ObjectId;
+      type: PolicyType;
+      excessCents: number;
+      glassExcessCents?: number | null;
+    }
   >();
   for (const { key, owner, coverStart, coverEnd, ...policy } of data.policies) {
     const created = await Policy.create({
@@ -68,7 +79,9 @@ export async function seedDatabase(): Promise<void> {
     policyRecords.set(key, {
       _id: created._id,
       ownerId: created.ownerId,
+      type: created.type,
       excessCents: created.excessCents,
+      glassExcessCents: created.glassExcessCents,
     });
   }
 
@@ -84,7 +97,10 @@ export async function seedDatabase(): Promise<void> {
       amountPayableCents:
         seed.decision.approvedAmountCents === undefined
           ? undefined
-          : Math.max(0, seed.decision.approvedAmountCents - policy.excessCents),
+          : amountPayable(
+              seed.decision.approvedAmountCents,
+              applicableExcess(policy, seed.claimType),
+            ),
       decidedBy: userId(seed.decision.by),
       decidedAt: new Date(seed.decision.at),
     };

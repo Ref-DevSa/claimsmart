@@ -67,6 +67,7 @@ export const policies = [
     coverEnd: "2027-02-28",
     sumInsuredCents: 22_000_000,
     excessCents: 500_000,
+    glassExcessCents: 100_000,
     insuredItem: { make: "Volkswagen", model: "Polo", year: 2019, registration: "CA 123-456" },
   },
   {
@@ -104,6 +105,7 @@ export const policies = [
     coverEnd: "2026-06-30",
     sumInsuredCents: 38_000_000,
     excessCents: 400_000,
+    glassExcessCents: 75_000,
     insuredItem: { make: "Toyota", model: "Corolla Cross", year: 2021, registration: "GP 456-789" },
   },
 ] as const;
@@ -191,7 +193,7 @@ export const claims: SeedClaim[] = [
     decision: {
       outcome: "Approve",
       comment:
-        "Windscreen damage is covered. The quote is fair. Your motor excess of R 5 000 is more than the repair cost, so nothing is payable.",
+        "Windscreen damage is covered and the quote is fair. Your glass excess of R 1 000 is deducted, so R 2 200 is payable.",
       approvedAmountCents: 320_000,
       by: "johan",
       at: "2026-09-15T09:20:00Z",
@@ -220,7 +222,7 @@ export const claims: SeedClaim[] = [
         action: "Approved",
         to: "Approved",
         comment:
-          "Windscreen damage is covered. The quote is fair. Your motor excess of R 5 000 is more than the repair cost, so nothing is payable.",
+          "Windscreen damage is covered and the quote is fair. Your glass excess of R 1 000 is deducted, so R 2 200 is payable.",
       },
     ],
   },
