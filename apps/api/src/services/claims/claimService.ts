@@ -20,7 +20,7 @@ import {
 } from "@claimsmart/shared";
 import { isValidObjectId, type Types } from "mongoose";
 import type { FieldError } from "../../middleware/errorHandler";
-import { Claim, ClaimDocument, ClaimEvent, Policy, nextClaimNumber } from "../../models";
+import { Claim, ClaimDocument, ClaimEvent, Policy, User, nextClaimNumber } from "../../models";
 import {
   allConfirmed,
   confirmedTotal,
@@ -70,8 +70,8 @@ const EVENT_FOR: Record<ClaimAction, ClaimEventAction> = {
   reply: "ReplyAdded",
 };
 
-type ClaimDoc = NonNullable<Awaited<ReturnType<typeof findClaim>>>;
-type PolicyDoc = NonNullable<Awaited<ReturnType<typeof findPolicyOf>>>;
+export type ClaimDoc = NonNullable<Awaited<ReturnType<typeof findClaim>>>;
+export type PolicyDoc = NonNullable<Awaited<ReturnType<typeof findPolicyOf>>>;
 
 // ---------- Loading, with ownership built into the query (BR13) ----------
 
@@ -101,8 +101,24 @@ async function documentsOf(claimId: Types.ObjectId) {
   return ClaimDocument.find({ claimId }).sort({ uploadedAt: 1 }).lean();
 }
 
-async function dto(actor: Actor, claim: ClaimDoc, policy: PolicyDoc) {
-  return toClaimDto(claim, policy, await documentsOf(claim._id), actor.role);
+/** The claim as this actor may see it. Assessors also get the people's names (S8). */
+export async function dto(actor: Actor, claim: ClaimDoc, policy: PolicyDoc) {
+  let people = {};
+  if (actor.role === Role.Assessor) {
+    const ids = [claim.policyholderId, claim.assignedAssessorId].filter(Boolean);
+    const users = await User.find({ _id: { $in: ids } }, { fullName: 1 }).lean();
+    const nameOf = (id: unknown) => users.find((u) => u._id.equals(id as Types.ObjectId))?.fullName;
+    people = {
+      policyholderName: nameOf(claim.policyholderId),
+      assignedAssessor: claim.assignedAssessorId
+        ? {
+            id: claim.assignedAssessorId.toString(),
+            name: nameOf(claim.assignedAssessorId) ?? "Unknown",
+          }
+        : null,
+    };
+  }
+  return toClaimDto(claim, policy, await documentsOf(claim._id), actor.role, people);
 }
 
 // ---------- Rule helpers ----------
@@ -158,7 +174,7 @@ async function possibleDuplicateOf(claim: ClaimDoc, date: string) {
  * The update only succeeds if nobody changed the claim since we read it
  * (same status and version), so two people acting at once can't both win (E2, E3).
  */
-async function transition(
+export async function transition(
   actor: Actor,
   claim: ClaimDoc,
   action: ClaimAction,

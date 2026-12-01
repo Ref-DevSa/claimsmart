@@ -80,6 +80,9 @@ claimSchema.index({ status: 1, submittedAt: 1 });
 // To check against Cosmos DB in B11 (T-AZ-3).
 claimSchema.index({ claimNumber: 1 }, { unique: true, sparse: true });
 claimSchema.index({ policyId: 1, "incident.date": 1 });
+// Queue sorting (B7). Cosmos DB needs an index on every field used to sort.
+claimSchema.index({ submittedAt: 1 });
+claimSchema.index({ claimedAmountCents: -1 });
 
 export type ClaimRecord = InferSchemaType<typeof claimSchema>;
 export const Claim = model("Claim", claimSchema, "claims");

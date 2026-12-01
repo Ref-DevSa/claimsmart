@@ -6,6 +6,7 @@ export * from "./dates";
 export * from "./enums";
 export * from "./money";
 export * from "./schemas/claims";
+export * from "./schemas/assessor";
 export * from "./schemas/documents";
 export * from "./statusMachine";
 export * from "./text";

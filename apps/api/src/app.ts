@@ -13,6 +13,7 @@ import {
   userRateLimiter,
   type RateLimitOptions,
 } from "./middleware/rateLimit";
+import { assessorRouter } from "./routes/assessor";
 import { claimsRouter } from "./routes/claims";
 import { devTokenRouter } from "./routes/devToken";
 import { policiesRouter } from "./routes/policies";
@@ -90,6 +91,7 @@ export function createApp({
   app.use("/api/me", signedIn, meRouter);
   app.use("/api/policies", signedIn, policiesRouter);
   app.use("/api/claims", signedIn, claimsRouter);
+  app.use("/api/assessor", signedIn, assessorRouter);
 
   app.use(notFound);
   app.use(errorHandler(logger));

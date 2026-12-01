@@ -92,6 +92,11 @@ export function toClaimDto(
   policy: WithId<PolicyRecord>,
   documents: WithId<ClaimDocumentRecord>[],
   viewerRole: Role,
+  /** Names only assessors see (S8): never sent to policyholders. */
+  people: {
+    policyholderName?: string;
+    assignedAssessor?: { id: string; name: string } | null;
+  } = {},
 ) {
   const decision = claim.decision
     ? {
@@ -119,5 +124,11 @@ export function toClaimDto(
     submittedAt: claim.submittedAt ?? null,
     createdAt: claim.createdAt,
     version: claim.version,
+    ...(viewerRole === "Assessor"
+      ? {
+          policyholder: { name: people.policyholderName ?? "Unknown" },
+          assignedAssessor: people.assignedAssessor ?? null,
+        }
+      : {}),
   };
 }

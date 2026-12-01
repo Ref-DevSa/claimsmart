@@ -684,7 +684,16 @@ As built (question 20): `fixtures/documents/` (7 fictional PDFs from `fixtures.j
 
 **Build:** `routes/assessor.ts`, decision logic in `claimService`.
 
+As built (question 21): `packages/shared/src/schemas/assessor.ts` (queue filters, start review, decision), `services/claims/assessorService.ts`, `routes/assessor.ts`; assessors also see the policyholder's name and the assigned assessor on a claim; two queue-sort indexes added.
+
+- [x] Tests written, run, and failed for the expected reason (routes missing)
+- [x] Code written; 368/368 tests pass; line coverage 98%
+- [x] `npm run check` passes
+- [x] Agent smoke test (Flows B and C on the real server): tiles and queue from seed data; two assessors start CS-2026-000124 at once → one gets it, the other sees "Another assessor has just started this review."; comment "OK" → "Please write at least 10 characters."; approve R 4 850,00 − glass excess R 1 000,00 = R 3 850,00 payable; changing a decision → 409; more info → reply → reject on CS-2026-000117 with the full timeline. Demo data re-seeded afterwards
+
 **Manual checks:** with `requests.http`, walk Flows B and C on the API.
+
+- [ ] Owner walked Flow B with `requests.http` (requests 19 to 23)
 
 **Commit message:** `B7: Assessor queue and decisions API` → **STOP** (from here, B8 needs the designs)
 
@@ -823,6 +832,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | B4 | Passed: lint, typecheck, secret scan, 265/265 tests, coverage 98% lines, build | No new libraries. Local MongoDB re-seeded with glass excess. Flow A smoke test passed (Node script; PowerShell 5.1 mangles JSON arrays, so smoke tests use Node) |
 | 01 Dec 2026 | B5 | Passed: lint, typecheck, secret scan, 304/304 tests, coverage 97% lines, build | Installed: multer 2.5.0, file-type 22.3.0, @azure/storage-blob 12.34.0, azurite 3.38.0 (dev), @types/multer. Azurite starts in about 8 s; tests wait up to 60 s. Smoke test passed |
 | 01 Dec 2026 | B6 | Passed: lint, typecheck, secret scan, 335/335 tests, coverage 97% lines, build | No new libraries. 7 fixture PDFs generated. Smoke test passed (TV invoice correction flow) |
+| 01 Dec 2026 | B7 | Passed: lint, typecheck, secret scan, 368/368 tests, coverage 98% lines, build | No new libraries. API complete (B0 to B7). Flows B and C smoke test passed |
 
 ## 18. Clarifications needed
 
@@ -843,6 +853,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 21 | B7 build choices | 10.1, B7, B10 | (a) Queue filters live in the web address: `?status=Submitted,InReview&claimType=…&assigned=me&q=…&sort=oldest|newest|amountHigh|amountLow&page=N`; 20 per page; search matches claim numbers literally. (b) Only the assessor holding the review may decide; others must take it over (`{"takeOver": true}`), which writes a ReviewTakenOver event hidden from the policyholder. (c) New codes: `REVIEW_TAKEN` (PRD E2 wording), `INVALID_DECISION` ("The approved amount can't be more than the sum insured of R x."). (d) "Decided this week" counts Approved and Rejected claims decided since Monday 00:00 South African time. (e) The API's default queue is every non-Draft claim, oldest first (US13); the S7 screen (B10) will open filtered to open claims (Submitted, In review, More info needed) so finished claims don't sit at the top. (f) Queue sorts use single-field indexes (Cosmos DB needs an index per sorted field) (01 Dec 2026) | Answered (owner can change) |
 | 20 | B6 build choices | 8.5, 10.1, 10.3, B6 | (a) Fixture PDFs are written by `scripts/make-fixtures.mjs` (no PDF library); each has a hidden line `%ClaimSmart-Fixture: <id>` the mock AI recognises; B11 checks the real AI against `fixtures.json` "truth". (b) The mock misreads the TV invoice total (R 12 099,00, confidence 0.62) on purpose, and cannot read `unreadable-scan.pdf`. Other files get a clearly-labelled low-confidence demo answer. (c) AI output is treated as untrusted: only the four fields, right value types and confidence 0 to 1 are kept; the runner writes only the document's `extraction`, never the claim; re-reading never replaces a confirmed value. (d) Confirming invoice/quote fields sets the Draft's claimed amount to the sum of confirmed totals; the person may lower it, not raise it above that total (new message: "The amount can't be more than the total of your confirmed documents (R x)."). (e) Submit checks confirmation FIRST, so the message is the helpful one. (f) New codes: `UNCONFIRMED_FIELDS` (PRD wording), `EXTRACTION_NOT_APPLICABLE`, `EXTRACTION_IN_PROGRESS`, `EXTRACTION_NOT_RETRYABLE`. (g) Seeded documents have no stored file yet; their files are added for the screens in B10 (01 Dec 2026) | Answered (owner can change) |
 | 19 | B5 build choices | 6, 8, 9.1, B5 | (a) Azure SDK names checked on 01 Dec 2026 against Microsoft Learn (storage-blob readme 25 Sep 2026, service SAS page 24 Nov 2026; the user-delegation SAS page returned 404, so it is re-checked in B11) and the installed package's type definitions (@azure/storage-blob 12.34.0). (b) Memory storage gives signed, expiring links served by `/api/files/:token` (HMAC, new key each start), so local development works like SAS without Azure. (c) Azurite tests use a made-up account with a random key per run (AZURITE_ACCOUNTS): no storage key in the code. (d) Wrong file type → 415 `FILE_TYPE_NOT_ALLOWED`; over 10 MB → 413 `FILE_TOO_LARGE`; 11th file → 422 `TOO_MANY_FILES`; expired/invalid link → 403 `LINK_EXPIRED` (PRD M1 wording); unknown document → 404 `DOCUMENT_NOT_FOUND`. (e) Uploading writes a DocumentAdded event (no status change). (f) Two uploads at the very same moment could pass the 10-file check together; accepted for v1. (g) File names are stored only as labels (folders and control characters removed) (01 Dec 2026) | Answered (owner can change) |
 | 18 | B4 build choices | 10.1, B4 | (a) Error codes added: `CLAIM_NOT_FOUND`, `POLICY_NOT_FOUND`, `CLAIM_CHANGED` (409, PRD "This claim has changed. Please refresh." also used when a status change isn't allowed), `POLICY_NOT_ACTIVE`, `CLAIM_TYPE_NOT_ALLOWED`, `INVALID_CLAIM_DETAILS`, `INCOMPLETE_CLAIM`, `MISSING_DOCUMENTS`, `EMPTY_REPLY`. (b) PATCH answers `{ claim, notices }`; notices carry the PRD late-notification and duplicate wording. (c) A claim number taken by a submit that then loses a race is skipped, never reused (BR3 allows gaps). (d) Deleting a Draft keeps its "Created" event (the audit trail is never deleted). (e) Policy must be Active to *start* a claim (BR1); at submit only the incident date vs cover period counts (E7). (f) The "confirm every AI field" check (BR9) and the LowConfidence / ChangedByPolicyholder flags are added to submit in B6. (g) T-EDGE-3 is proven for two simultaneous withdrawals; withdraw vs assessor decision is added in B7 (01 Dec 2026) | Answered (owner can change) |
@@ -865,6 +876,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v1.9 | 01 Dec 2026 | B7 done; question 21 | B7 build |
 | v1.8 | 01 Dec 2026 | B6 done; question 20 | B6 build |
 | v1.7 | 01 Dec 2026 | B5 done; question 19 | B5 build |
 | v1.6 | 01 Dec 2026 | B4 done; question 18 | B4 build |

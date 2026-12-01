@@ -145,3 +145,36 @@ Content-Type: application/json
 ### 18. Try reading a failed document again (only after a Failed read, e.g. unreadable-scan.pdf)
 POST {{api}}/claims/{{draft.response.body.id}}/documents/{{doc.response.body.id}}/extraction
 Authorization: Bearer {{lerato.response.body.accessToken}}
+
+### ---------- Flow B: Johan decides (B7) ----------
+
+### 19. The summary tiles
+GET {{api}}/assessor/summary
+Authorization: Bearer {{johan.response.body.accessToken}}
+
+### 20. The queue: open claims, oldest first. Copy the id of CS-2026-000124 into @claimToReview
+GET {{api}}/assessor/claims?status=Submitted,InReview,MoreInfoNeeded
+Authorization: Bearer {{johan.response.body.accessToken}}
+
+@claimToReview = paste-a-submitted-claim-id-here
+
+### 21. Start the review (Submitted → In review, assigned to Johan)
+POST {{api}}/assessor/claims/{{claimToReview}}/start-review
+Authorization: Bearer {{johan.response.body.accessToken}}
+Content-Type: application/json
+
+{}
+
+### 22. Try a too-short comment: expect 400 "Please write at least 10 characters."
+POST {{api}}/assessor/claims/{{claimToReview}}/decision
+Authorization: Bearer {{johan.response.body.accessToken}}
+Content-Type: application/json
+
+{ "outcome": "Approve", "approvedAmountCents": 485000, "comment": "OK" }
+
+### 23. Approve: amount payable = R 4 850,00 minus the R 1 000,00 glass excess = R 3 850,00
+POST {{api}}/assessor/claims/{{claimToReview}}/decision
+Authorization: Bearer {{johan.response.body.accessToken}}
+Content-Type: application/json
+
+{ "outcome": "Approve", "approvedAmountCents": 485000, "comment": "Quote is fair and the damage is covered." }
