@@ -1,0 +1,16 @@
+# Manual API checks. Open in VS Code with the "REST Client" extension
+# and click "Send Request" above each request.
+
+@api = http://localhost:3001/api
+
+### Health check: expect 200 { "status": "ok" }
+GET {{api}}/health
+
+### Unknown route: expect 404 with "We couldn't find that page."
+GET {{api}}/does-not-exist
+
+### Bad JSON: expect 400 INVALID_JSON
+POST {{api}}/health
+Content-Type: application/json
+
+{ not json
