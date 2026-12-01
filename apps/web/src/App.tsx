@@ -1,10 +1,13 @@
-import { APP_NAME } from "@claimsmart/shared";
+import { BrowserRouter } from "react-router";
+import { AppProviders } from "./AppProviders";
+import { AppRoutes } from "./router";
 
-// Placeholder until B8, when the real screens are built from the designs.
 export function App() {
   return (
-    <main>
-      <h1>{APP_NAME}</h1>
-    </main>
+    <AppProviders>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AppProviders>
   );
 }

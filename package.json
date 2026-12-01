@@ -11,11 +11,12 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @claimsmart/api",
+    "dev": "node scripts/dev.mjs",
     "seed": "npm run seed -w @claimsmart/api",
     "azurite": "azurite-blob --location .azurite --blobHost 127.0.0.1 --silent",
     "fixtures": "node scripts/make-fixtures.mjs",
     "test": "vitest run",
+    "test:e2e": "npm run test:e2e -w @claimsmart/web",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint . && prettier --check .",

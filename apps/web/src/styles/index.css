@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/*
+ * ClaimSmart design tokens (plan 7.1, question 22): the look approved in the
+ * design preview, from docs/STITCH_PROMPTS.md. Components use these through
+ * Tailwind classes (bg-brand, text-muted, rounded-card ...), never raw colours.
+ */
+@theme {
+  --color-brand: #0b2545;
+  --color-action: #0f766e;
+  --color-action-hover: #115e59;
+  --color-bg: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-border: #d1d5db;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fee2e2;
+  --color-warning: #92400e;
+  --color-warning-bg: #fef3c7;
+  --color-ai: #7e22ce;
+  --color-ai-bg: #f3e8ff;
+  --color-banner: #1f2937;
+  --color-banner-bg: #fde68a;
+  --color-disabled: #d1d5db;
+  --color-skeleton: #e4e6eb;
+  --color-accent-line: #5eead4;
+
+  /* Status chips: text colour and background, always with an icon and a word. */
+  --color-st-neutral: #374151;
+  --color-st-neutral-bg: #f3f4f6;
+  --color-st-submitted: #1d4ed8;
+  --color-st-submitted-bg: #dbeafe;
+  --color-st-review: #5b21b6;
+  --color-st-review-bg: #ede9fe;
+  --color-st-approved: #166534;
+  --color-st-approved-bg: #dcfce7;
+
+  /* Inter if the device has it; the system font otherwise (question 22). */
+  --font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+  }
+  /* PRD 9.3: the focus outline is always visible. */
+  :focus-visible {
+    outline: 3px solid var(--color-action);
+    outline-offset: 2px;
+  }
+}

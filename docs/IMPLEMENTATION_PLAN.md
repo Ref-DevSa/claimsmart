@@ -167,7 +167,7 @@ Exact installed versions are recorded in the Progress log at B0. Azure packages 
 | Command | What it does |
 |-|-|
 | `npm install` | Installs all workspaces |
-| `npm run dev` | Starts the API (port 3001) and the web app (port 5173) together |
+| `npm run dev` | Starts the API (port 3001) and the web app (port 5180) together |
 | `npm run seed` | Creates indexes and loads the fictional data (PRD 8.4) into the database in `MONGODB_URI` |
 | `npm run test` | All unit, component and integration tests (Vitest) |
 | `npm run test:e2e` | Playwright end-to-end tests with axe |
@@ -236,7 +236,7 @@ claimsmart/
 # --- API (apps/api/.env) ---
 NODE_ENV=development
 PORT=3001
-WEB_ORIGIN=http://localhost:5173
+WEB_ORIGIN=http://localhost:5180
 MONGODB_URI=                       # local: mongodb://127.0.0.1:27017/claimsmart ; Azure: Cosmos DB connection string (App Service setting only)
 AUTH_MODE=mock                     # mock | entra
 MOCK_AUTH_SIGNING_KEY=             # local only; any long random string
@@ -707,7 +707,17 @@ As built (question 21): `packages/shared/src/schemas/assessor.ts` (queue filters
 
 **Build:** Vite + Tailwind 4 theme from the S10 export (fill Section 7.1 with exact values); self-hosted Inter; components refactored from the Stitch HTML (never pasted raw); `AuthProvider` (mock: choose a demo user, gets a token from the dev route); `RequireRole`; API client with React Query; router; S1; S11; design-corrections table in 7.3.
 
+As built (question 22): design source = the approved preview canvas (claude.ai/artifact/Xuvesp9nAfjLYri6GaHf3G) + STITCH_PROMPTS.md tokens; Tailwind 4 theme in `src/styles/index.css`; 20 shared components (`src/components/`); AuthProvider (mock demo sign-in, token in session storage), RequireRole, API client, router with development placeholders for S2 to S8; S1 with "Try the demo", "How we use AI" (PRD 13 limits) and "Privacy"; S11 (not found, no access); `npm run dev` starts API + website; Playwright + axe (T-A11Y-1). Components only used by one later screen (FileUpload, ExtractionField, Timeline, Table, FilterBar, DocumentViewer) are built with that screen in B9/B10.
+
+- [x] Tests written, run, and failed for the expected reason (modules missing)
+- [x] Code written; 432/432 unit, component and API tests pass; T-A11Y-1 passes on phone and desktop (6/6 Playwright checks)
+- [x] `npm run check` passes, including the website build
+- [x] Agent smoke test in a real browser (`npm run dev`, Chromium): S1 on desktop and phone; Lerato → /policyholder; Johan → /assessor with the navy header; Johan opening /policyholder → "You don't have access to this page."
+
 **Manual checks:** S1 next to its design at 360 px and 1280 px; sign in as Lerato → S2 placeholder; as Johan → S7 placeholder; keyboard-only tab through S1.
+
+- [ ] Owner ran `npm run dev`, opened http://localhost:5180, compared S1 with the preview, signed in as Lerato and as Johan
+- [ ] Owner tabbed through S1 with the keyboard only (focus outline always visible)
 
 **Commit message:** `B8: Web foundation, components, landing and not-found screens` → **STOP**
 
@@ -833,6 +843,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | B5 | Passed: lint, typecheck, secret scan, 304/304 tests, coverage 97% lines, build | Installed: multer 2.5.0, file-type 22.3.0, @azure/storage-blob 12.34.0, azurite 3.38.0 (dev), @types/multer. Azurite starts in about 8 s; tests wait up to 60 s. Smoke test passed |
 | 01 Dec 2026 | B6 | Passed: lint, typecheck, secret scan, 335/335 tests, coverage 97% lines, build | No new libraries. 7 fixture PDFs generated. Smoke test passed (TV invoice correction flow) |
 | 01 Dec 2026 | B7 | Passed: lint, typecheck, secret scan, 368/368 tests, coverage 98% lines, build | No new libraries. API complete (B0 to B7). Flows B and C smoke test passed |
+| 01 Dec 2026 | B8 | Passed: lint, typecheck, secret scan, 432/432 tests, coverage 98% lines, build; e2e 6/6 | Installed: tailwindcss 4.3.5, @tailwindcss/vite 4.3.5, react-router 8.5.3, @tanstack/react-query 5.108.4, @testing-library/user-event 14.6.13, msw 3.0.8, @playwright/test 1.65.1, @axe-core/playwright 4.14.1; Chromium for Playwright. Website on port 5180 |
 
 ## 18. Clarifications needed
 
@@ -853,6 +864,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 22 | B8 build choices | 4.1, 7, B8 | (a) Owner chose to build from the approved design preview instead of waiting for Stitch exports (01 Dec 2026); Stitch exports, if added to `/design`, are compared later. (b) Font: Inter if the device has it, otherwise the system font; self-hosting Inter needs a font package not on the 4.1 list: **owner to decide** (yes = add `@fontsource-variable/inter`). (c) The website runs on **port 5180**, not Vite's usual 5173, because the owner's `melsoft-learn` project uses 5173; `WEB_ORIGIN` changed to match. (d) React Router 8 and MSW 3 (new major versions) were checked in their own changelogs and types before use; MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`. (e) `scripts/dev.mjs` gives the apps no stdin, because `tsx watch` never starts with an open input pipe. (f) In mock mode S1's "Sign in" takes you to the demo accounts (no passwords); B11 replaces this with Entra. (g) T-SETUP-6's file was replaced by `app.test.tsx` (Windows file names ignore case); the T-SETUP-6 check now lives in `components.test.tsx` | Answered, except (b) Open |
 | 21 | B7 build choices | 10.1, B7, B10 | (a) Queue filters live in the web address: `?status=Submitted,InReview&claimType=…&assigned=me&q=…&sort=oldest|newest|amountHigh|amountLow&page=N`; 20 per page; search matches claim numbers literally. (b) Only the assessor holding the review may decide; others must take it over (`{"takeOver": true}`), which writes a ReviewTakenOver event hidden from the policyholder. (c) New codes: `REVIEW_TAKEN` (PRD E2 wording), `INVALID_DECISION` ("The approved amount can't be more than the sum insured of R x."). (d) "Decided this week" counts Approved and Rejected claims decided since Monday 00:00 South African time. (e) The API's default queue is every non-Draft claim, oldest first (US13); the S7 screen (B10) will open filtered to open claims (Submitted, In review, More info needed) so finished claims don't sit at the top. (f) Queue sorts use single-field indexes (Cosmos DB needs an index per sorted field) (01 Dec 2026) | Answered (owner can change) |
 | 20 | B6 build choices | 8.5, 10.1, 10.3, B6 | (a) Fixture PDFs are written by `scripts/make-fixtures.mjs` (no PDF library); each has a hidden line `%ClaimSmart-Fixture: <id>` the mock AI recognises; B11 checks the real AI against `fixtures.json` "truth". (b) The mock misreads the TV invoice total (R 12 099,00, confidence 0.62) on purpose, and cannot read `unreadable-scan.pdf`. Other files get a clearly-labelled low-confidence demo answer. (c) AI output is treated as untrusted: only the four fields, right value types and confidence 0 to 1 are kept; the runner writes only the document's `extraction`, never the claim; re-reading never replaces a confirmed value. (d) Confirming invoice/quote fields sets the Draft's claimed amount to the sum of confirmed totals; the person may lower it, not raise it above that total (new message: "The amount can't be more than the total of your confirmed documents (R x)."). (e) Submit checks confirmation FIRST, so the message is the helpful one. (f) New codes: `UNCONFIRMED_FIELDS` (PRD wording), `EXTRACTION_NOT_APPLICABLE`, `EXTRACTION_IN_PROGRESS`, `EXTRACTION_NOT_RETRYABLE`. (g) Seeded documents have no stored file yet; their files are added for the screens in B10 (01 Dec 2026) | Answered (owner can change) |
 | 19 | B5 build choices | 6, 8, 9.1, B5 | (a) Azure SDK names checked on 01 Dec 2026 against Microsoft Learn (storage-blob readme 25 Sep 2026, service SAS page 24 Nov 2026; the user-delegation SAS page returned 404, so it is re-checked in B11) and the installed package's type definitions (@azure/storage-blob 12.34.0). (b) Memory storage gives signed, expiring links served by `/api/files/:token` (HMAC, new key each start), so local development works like SAS without Azure. (c) Azurite tests use a made-up account with a random key per run (AZURITE_ACCOUNTS): no storage key in the code. (d) Wrong file type → 415 `FILE_TYPE_NOT_ALLOWED`; over 10 MB → 413 `FILE_TOO_LARGE`; 11th file → 422 `TOO_MANY_FILES`; expired/invalid link → 403 `LINK_EXPIRED` (PRD M1 wording); unknown document → 404 `DOCUMENT_NOT_FOUND`. (e) Uploading writes a DocumentAdded event (no status change). (f) Two uploads at the very same moment could pass the 10-file check together; accepted for v1. (g) File names are stored only as labels (folders and control characters removed) (01 Dec 2026) | Answered (owner can change) |
@@ -876,6 +888,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v2.0 | 01 Dec 2026 | B8 done; question 22; website port 5180 | B8 build |
 | v1.9 | 01 Dec 2026 | B7 done; question 21 | B7 build |
 | v1.8 | 01 Dec 2026 | B6 done; question 20 | B6 build |
 | v1.7 | 01 Dec 2026 | B5 done; question 19 | B5 build |

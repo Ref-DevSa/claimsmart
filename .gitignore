@@ -11,3 +11,5 @@ coverage/
 .azurite/
 __azurite_db_*
 __blobstorage__/
+test-results/
+playwright-report/

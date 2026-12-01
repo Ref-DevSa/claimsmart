@@ -35,7 +35,7 @@ const SAFE_VALUES = new Set([
   "",
   "development",
   "3001",
-  "http://localhost:5173",
+  "http://localhost:5180",
   "http://localhost:3001",
   "mock",
   "memory",
