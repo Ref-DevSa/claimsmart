@@ -7,7 +7,7 @@
 | Field | Value |
 |-|-|
 | App name | ClaimSmart |
-| Built from PRD version | v0.2 (`docs/PRD.md`) |
+| Built from PRD version | v0.3 (`docs/PRD.md`) |
 | Business case | `docs/BUSINESS.md` v0.1 |
 | Screen designs | Google Stitch exports in `/design`, one folder per screen ID (e.g. `/design/S7-claims-queue/`), made from `docs/STITCH_PROMPTS.md` in Phase 3. Where a design disagrees with the PRD, **the PRD wins** (Section 7.3) |
 | Plan version | v1.0 |
@@ -597,7 +597,9 @@ As built (question 17): extra tests for unsigned (`alg: none`) and non-JWT token
 | ID | Checks |
 |-|-|
 | T-SH-1 | `statusMachine`: every allowed change in PRD 4.3 is allowed; every other pair is refused (table-driven) |
-| T-SH-2 | `money`: rands ↔ cents, `formatRand(1234567)` → `R 12 345,67`; payable = approved − excess, never < 0 (BR7) |
+| T-SH-2 | `money`: rands ↔ cents, `formatRand(1234567)` → `R 12 345,67`; payable = approved − applicable excess, never < 0 (BR7) |
+| T-BR7-3 | `applicableExcess(policy, claimType)`: Windscreen claims use the Glass excess, all other claims the main Excess |
+| T-DB-2b | Motor policies need `glassExcessCents` (whole cents, ≥ 0, not more than the Excess); Household policies must not have one |
 | T-BR1-1..3 | Policy must be own, Active, and match the Claim type |
 | T-BR2-1..4 | Future date refused; outside cover refused; > 30 days → LateNotification flag + notice; day 30 exactly → no flag |
 | T-BR3-1 | Claim number only on submit, never changes |
@@ -610,7 +612,7 @@ As built (question 17): extra tests for unsigned (`alg: none`) and non-JWT token
 | T-SEC-5a–f, 6, 7, 8 | Section 9.1 |
 | T-EDGE-3 | Withdraw and decision at the same time: one wins, the other gets 409 |
 
-**Build:** `packages/shared` (`statusMachine`, `money`, `claimRules`, zod schemas), `claimService`, `routes/policies.ts`, `routes/claims.ts`.
+**Build:** `packages/shared` (`statusMachine`, `money`, `claimRules`, zod schemas), `claimService`, `routes/policies.ts`, `routes/claims.ts`. Also: `Policy.glassExcessCents` (PRD 10.1) and seed values (Lerato R 1 000, Anika R 750); claim CS-2026-000098 then pays R 2 200 (R 3 200 − R 1 000) and its assessor comment is updated to match.
 
 **Manual checks:** with `requests.http`, walk Flow A on the API: create Draft → update → submit (refused: no documents yet, correct message).
 
@@ -804,7 +806,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 5 | How realistic | PRD 4 | Realistic SA short-term rules (01 Dec 2026) | Answered |
 | 6 | Supabase? | | Not used (01 Dec 2026) | Answered |
 | 7 | AI region | PRD 11.3 | Data stored in South Africa North; Content Understanding in **Sweden Central** for reading documents only; Document Intelligence rejected (South Africa North not officially confirmed; no en-ZA or ZAR support) (01 Dec 2026) | Answered |
-| 8 | PRD Q1: claim types, required documents, 30-day rule, reject reasons, terminology | PRD 4.2, BR2, BR6 | Owner to review. Default: as written | Open (does not block B0 to B3; blocks B4) |
+| 8 | PRD Q1: claim types, required documents, 30-day rule, reject reasons, terminology | PRD 4.2, BR2, BR6 | Confirmed by the owner, as written. Added: a separate Glass excess on Motor policies for Windscreen claims (PRD v0.3, BR7) (01 Dec 2026) | Answered |
 | 9 | PRD Q2: demo accounts only, no self sign-up | PRD 5 | Default yes | Open (blocks B11) |
 | 10 | PRD Q5: Microsoft's current data-use statement for Azure AI services | PRD 12.4 | Checked at B11 step 0 | Open (blocks B11) |
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
@@ -829,6 +831,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v1.5 | 01 Dec 2026 | Built from PRD v0.3; question 8 answered; glass excess tasks and tests (T-BR7-3, T-DB-2b) added to B4 | Owner's answers to PRD Q1 |
 | v1.4 | 01 Dec 2026 | B3 done; question 17; T-SEC-14b added | B3 build |
 | v1.3 | 01 Dec 2026 | B2 done; question 16; T-DB-9 added | B2 build |
 | v1.2 | 01 Dec 2026 | B1 done; question 15 (API error codes); T-API-3 added | B1 build |

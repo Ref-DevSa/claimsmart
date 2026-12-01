@@ -1,6 +1,6 @@
 # STITCH_PROMPTS.md: ClaimSmart screen design prompts
 
-Version 1.0 · 01 Dec 2026 · Built from `docs/PRD.md` v0.2 (Sections 8 and 9)
+Version 1.1 · 01 Dec 2026 · Built from `docs/PRD.md` v0.3 (Sections 8 and 9). v1.1: motor policies show a separate Glass excess (P2, P5, P6)
 
 > The PRD wins. If Stitch changes a label, an order or a message, keep the design's look but build the PRD's wording. The differences are recorded in the plan's design-corrections table (Section 7.3) at B8.
 
@@ -138,7 +138,7 @@ Content, top to bottom:
 - Header: ClaimSmart logo, user name "Lerato Mokoena", "Sign out".
 - Greeting: "Hello, Lerato".
 - Section "My policies": two compact cards.
-  Card 1: car icon, "Motor · MOT-100234", "2019 VW Polo · CA 123-456", "Cover: 01 Mar 2026 – 28 Feb 2027", "Excess: R 5 000".
+  Card 1: car icon, "Motor · MOT-100234", "2019 VW Polo · CA 123-456", "Cover: 01 Mar 2026 – 28 Feb 2027", "Excess: R 5 000 · Glass excess: R 1 000".
   Card 2: house icon, "Household contents · HHC-200871", "12 Vilakazi Street, Soweto", "Cover: 01 Jun 2026 – 31 May 2027", "Excess: R 2 500".
 - Section "My claims", newest first. Each claim is a tappable card: claim number (or "Draft"), claim type, incident date, claimed amount, status chip. Example rows:
   1. "CS-2026-000123 · Windscreen · 18 Nov 2026 · R 4 850,00" with a "More info needed" chip and a red badge "Action needed".
@@ -224,7 +224,7 @@ Content, top to bottom:
 - Summary card "Policy": "Motor · MOT-100234 · 2019 VW Polo · CA 123-456". Edit link.
 - Summary card "What happened": "Windscreen · 18 Nov 2026 · Randburg" and the description. Edit link.
 - Summary card "Documents": "glass-quote.pdf (Quote)", "crack-photo.jpg (Photo of damage)". Edit link.
-- Summary card "Amounts": "Supplier: Demo Glass Fitment (Pty) Ltd", "Quote total: R 4 850,00", a bold line "Claimed amount: R 4 850,00", and a muted note "Your excess: R 5 000,00. This is the amount you pay yourself."
+- Summary card "Amounts": "Supplier: Demo Glass Fitment (Pty) Ltd", "Quote total: R 4 850,00", a bold line "Claimed amount: R 4 850,00", and a muted note "Your glass excess: R 1 000,00. This is the amount you pay yourself for windscreen claims."
 - Checkbox: "I confirm the information I've given is true and complete."
 - Sticky primary button "Submit claim".
 
@@ -255,7 +255,7 @@ Content, top to bottom (main frame shows status "More info needed"):
 Also show these states as extra frames, each with the right status chip:
 1. Submitted: chip "Submitted", text "Submitted: waiting for an assessor", "Withdraw claim" visible.
 2. In review: chip "In review", no "Withdraw claim" button.
-3. Approved: chip "Approved" and an outcome card "Approved amount: R 4 850,00", "Your excess: R 5 000,00", bold "Amount payable: R 0,00", and the assessor's comment.
+3. Approved (windscreen): chip "Approved" and an outcome card "Approved amount: R 4 850,00", "Your glass excess: R 1 000,00", bold "Amount payable: R 3 850,00", and the assessor's comment.
 4. Approved with a payout: "Approved amount: R 12 999,00", "Excess: R 2 500,00", "Amount payable: R 10 499,00".
 5. Rejected: chip "Rejected" and an outcome card "Reason: Incident outside cover period" with the assessor's comment.
 6. Withdrawn: chip "Withdrawn by you", read-only.

@@ -1,6 +1,6 @@
 # ClaimSmart: Product Requirements Document
 
-Refilwe Segoe · Draft v0.2 · 01 Dec 2026
+Refilwe Segoe · Draft v0.3 · 01 Dec 2026
 
 > **Fictional data only.** Every person, policy, vehicle, address, invoice and claim in this document and in the app is made up. No real personal data is used anywhere.
 
@@ -12,7 +12,7 @@ Refilwe Segoe · Draft v0.2 · 01 Dec 2026
 | Author | Refilwe Segoe |
 | Type of project | Personal portfolio project (for job applications at banks, insurers and fintechs) |
 | Repository | GitHub: name to be added (Q6, Section 15.3). This file is `docs/PRD.md` |
-| Version | v0.2 |
+| Version | v0.3 |
 | Status | Draft: waiting for the owner's review |
 | Related documents | `docs/BUSINESS.md` (users, impact and business model); `docs/IMPLEMENTATION_PLAN.md` (how it is built) |
 
@@ -20,6 +20,7 @@ Refilwe Segoe · Draft v0.2 · 01 Dec 2026
 
 | Version | Date | Section(s) changed | What changed |
 |-|-|-|-|
+| v0.3 | 01 Dec 2026 | 1.7, 4.4 (BR7), 8.2 (S2, S5, S6, M4), 8.4, 10.1, 14.3 | Owner confirmed Q1 (claim types, required documents, 30-day late notification, reject reasons, terminology). Motor policies now have a separate, lower **Glass excess** for Windscreen claims |
 | v0.2 | 01 Dec 2026 | 10, 11.1, 11.3, 12.5, 14.3 | Azure facts checked against Microsoft docs: database is Cosmos DB for MongoDB **(RU)** lifetime free tier in South Africa North; Content Understanding is not offered in South Africa North, so it runs in Sweden Central for reading documents only; Q3 and Q4 answered |
 | v0.1 | 01 Dec 2026 | All | First draft. Decisions from 01 Dec 2026: Microsoft Entra External ID for sign-in, Azure Cosmos DB for MongoDB, TypeScript, realistic South African short-term insurance rules, portfolio project with no deadline |
 
@@ -56,6 +57,8 @@ Refilwe Segoe · Draft v0.2 · 01 Dec 2026
 | Policy | A fictional short-term insurance policy: type (Motor or Household), policy number, cover period, sum insured, Excess and insured item(s) |
 | Insured item | What the Policy covers: a vehicle (Motor) or a building and/or contents at an address (Household) |
 | Excess | The first amount of each Claim that the Policyholder pays themselves, in rand (for example R5 000) |
+| Glass excess | A separate, lower Excess on a Motor Policy that applies to Windscreen claims instead of the main Excess (for example R1 000) |
+| Applicable excess | The Excess used for a Claim: the Glass excess for Windscreen claims, otherwise the Policy's Excess |
 | Sum insured | The most the Policy pays for an Insured item |
 | Claim | A request by a Policyholder for payment under one Policy for one Incident |
 | Claim number | The unique reference given when a Claim is submitted, for example `CS-2026-000123` |
@@ -223,7 +226,7 @@ Any change not in this table is refused by the API with `409 Conflict` (BR4).
 | BR4 | Status changes follow Section 4.3 only. The API checks the current Status and the user's role before every change. |
 | BR5 | A Policyholder can edit a Claim only while it is in **Draft**. In **More info needed** they can only add a reply comment and new Supporting documents. Submitted documents can never be deleted or replaced, only added to. |
 | BR6 | Every Decision needs a comment of at least 10 characters. **Reject** also needs a reason from the list: Not covered by policy, Incident outside cover period, Excess higher than loss, Insufficient documents, Suspected misrepresentation, Other. **Approve** also needs an Approved amount above R0 and no higher than the Sum insured. |
-| BR7 | Amount payable = Approved amount minus the Policy's Excess, rounded to the cent, and never less than R0. If the Approved amount is at or below the Excess, the screen warns the Assessor: "The approved amount is not more than the excess. Nothing will be payable." |
+| BR7 | Amount payable = Approved amount minus the **Applicable excess** (the Glass excess for Windscreen claims, otherwise the Policy's Excess), rounded to the cent, and never less than R0. Screens that show the excess for a Claim (S5, S6, M4) show the Applicable excess and name it ("Your glass excess" or "Your excess"). If the Approved amount is at or below the Applicable excess, the screen warns the Assessor: "The approved amount is not more than the excess. Nothing will be payable." |
 | BR8 | Supporting documents: PDF, JPG, JPEG or PNG only; at most **10 MB** each; at most **10 files** per Claim. The API checks the real file type from the file's content (its first bytes), not just the name. Files are stored in a **private** Azure Blob container and opened only through a short-lived link (valid 5 minutes) that the API creates after checking permission. |
 | BR9 | Extraction runs only on documents of type **Invoice** or **Quote**. It returns Suggested fields: supplier name, document date, total amount (rand, VAT inclusive) and description, each with a confidence score from 0 to 1. Suggested fields are shown labelled "Suggested by AI. Please check". The Policyholder must **confirm or correct each field** before the Claim can be submitted. Both the suggested value and the confirmed value are stored. |
 | BR10 | A Suggested field with confidence **below 0.80** is highlighted as "Low confidence. Please check carefully". On S8 the Assessor sees, for every field, the suggested value, the confirmed value and the confidence. Where the Policyholder changed a suggestion, it is marked "Changed by policyholder". |
@@ -456,7 +459,7 @@ Header (role-aware), Fictional-data banner, Button (primary, secondary, danger, 
 
 | Kind | Records |
 |-|-|
-| Policyholders | Lerato Mokoena (`lerato.demo@example.com`): Motor (2019 VW Polo, Excess R5 000, Sum insured R220 000) + Household contents (Soweto, Excess R2 500, Sum insured R150 000). Sipho Ndlovu (`sipho.demo@example.com`): Household building (Durban, Excess R7 500, Sum insured R1 800 000). Anika Pretorius (`anika.demo@example.com`): Motor (2021 Toyota Corolla Cross), policy **Lapsed** (to test BR1) |
+| Policyholders | Lerato Mokoena (`lerato.demo@example.com`): Motor (2019 VW Polo, Excess R5 000, Glass excess R1 000, Sum insured R220 000) + Household contents (Soweto, Excess R2 500, Sum insured R150 000). Sipho Ndlovu (`sipho.demo@example.com`): Household building (Durban, Excess R7 500, Sum insured R1 800 000). Anika Pretorius (`anika.demo@example.com`): Motor (2021 Toyota Corolla Cross), policy **Lapsed** (to test BR1) |
 | Assessors | Johan van Wyk (`johan.assessor@example.com`), Naledi Khumalo (`naledi.assessor@example.com`) |
 | Claims | At least one in every Status; one Late notification; one Possible duplicate; one with a Low-confidence field; one "Changed by policyholder" |
 | Documents | 6 made-up invoices/quotes (glass quote, panel beater quote, plumber invoice, roof repair quote, TV replacement invoice, laptop invoice) from fictional suppliers such as "Demo Glass Fitment (Pty) Ltd", using fake VAT numbers, plus 4 generated damage photos with no people or number plates |
@@ -525,6 +528,7 @@ erDiagram
 | `status` | `"Active"` \| `"Lapsed"` \| `"Cancelled"` | |
 | `coverStart`, `coverEnd` | Date | |
 | `sumInsuredCents`, `excessCents` | integer | > 0 |
+| `glassExcessCents` | integer | Motor policies only, required, ≥ 0 and not more than `excessCents` |
 | `insuredItem` | object | Motor: `{ make, model, year, registration }`; Household: `{ address, cover: "Building" \| "Contents" }` |
 
 **claims**
@@ -721,7 +725,7 @@ ClaimSmart follows Microsoft's six Responsible AI principles, which are also par
 
 | # | Question | Default if not answered |
 |-|-|-|
-| Q1 | Are the claim types, required documents (4.2), the 30-day late-notification rule (BR2), reject reasons (BR6) and terms (assessor, excess, sum insured) right for SA short-term insurance? | Use as written |
+| Q1 | Are the claim types, required documents (4.2), the 30-day late-notification rule (BR2), reject reasons (BR6) and terms (assessor, excess, sum insured) right for SA short-term insurance? | **Confirmed by the owner 01 Dec 2026**, plus a separate Glass excess for Windscreen claims (BR7) |
 | Q2 | Demo accounts only (no self sign-up) in v1? | Yes, demo accounts only |
 | Q3 | Cosmos DB for MongoDB: request units (RU) free tier or vCore free tier, and is it offered in South Africa North? | **Answered 01 Dec 2026:** RU lifetime free tier, South Africa North (Section 10) |
 | Q4 | Which region for Content Understanding if South Africa North is not supported? | **Answered 01 Dec 2026:** Sweden Central, for reading documents only (Section 11.3) |
