@@ -1,0 +1,788 @@
+# IMPLEMENTATION_PLAN.md: ClaimSmart
+
+---
+
+## 0. Plan details
+
+| Field | Value |
+|-|-|
+| App name | ClaimSmart |
+| Built from PRD version | v0.2 (`docs/PRD.md`) |
+| Business case | `docs/BUSINESS.md` v0.1 |
+| Screen designs | Google Stitch exports in `/design`, one folder per screen ID (e.g. `/design/S7-claims-queue/`), made from `docs/STITCH_PROMPTS.md` in Phase 3. Where a design disagrees with the PRD, **the PRD wins** (Section 7.3) |
+| Plan version | v1.0 |
+| Repository | https://github.com/Ref-DevSa/claimsmart (public, branch `main`) |
+| Status | Ready for Phase 3 (designs). Build milestones B0 to B7 need no designs and can start before the designs are ready, if the owner says so |
+| Last updated | 01 Dec 2026 |
+
+### 0.1 How the project phases and the build milestones fit together
+
+| Project phase (owner's brief) | Output | Stop and wait for |
+|-|-|-|
+| 1 PRD | `docs/PRD.md`, `docs/BUSINESS.md` | Done (01 Dec 2026) |
+| 2 Implementation plan | this file, `CLAUDE.md` | "Start Phase 3" |
+| 3 Design prompts | `docs/STITCH_PROMPTS.md` → owner exports to `/design` | "Designs are ready" |
+| 4 Build | Build milestones **B0 to B12** (Section 13) | "Start B<number>" after each milestone |
+| 5 Azure deployment | `docs/DEPLOYMENT.md`, live app, GitHub Actions | "Start Phase 6" |
+| 6 Portfolio polish | `README.md` | Owner sign-off |
+| (optional) | B13 Claims assistant (F10) | Only after Phase 5 |
+
+Build milestones are named **B0 to B13** so they never clash with the modal IDs M1 to M4 in the PRD.
+
+---
+
+## 1. Start here (instructions for the coding agent)
+
+Before writing any code:
+
+1. Read `CLAUDE.md`, this whole file and `docs/PRD.md`.
+2. Look at the screen designs in `/design` that the milestone needs (Section 7.3).
+3. Check Section 18. If a clarification needed by this milestone is still **Open**, stop and ask the human.
+4. Check the prerequisites in Section 4.2.
+5. Read the Progress log (Section 17) to find the next unfinished milestone.
+6. Start only the milestone the human names. Follow Section 2 at all times.
+
+**Start prompt for a new session** (the human pastes this):
+
+> You are a senior software developer building ClaimSmart from this repository. Read CLAUDE.md, docs/IMPLEMENTATION_PLAN.md, docs/PRD.md and the screens in /design before you write any code. Follow Section 1 (Start here) and Section 2 (Rules for the coding agent) exactly. Tell me where we are from the Progress log, then build the next unfinished milestone using TDD: failing tests first, then the code, then the full check. At the end of the milestone, explain why the code is written the way it is and how it helps users and the business, give me the manual checks and the suggested commit message, then STOP and wait for me to approve the commit and say "Start B<number>". If you need a screen design that is not in /design, stop and tell me the screen ID. If anything is unclear or missing, never guess: add it to Section 18 and ask me.
+
+---
+
+## 2. Rules for the coding agent (copy word for word, do not edit)
+
+1. **One milestone at a time.** Only work on the milestone the human asked for. When its Definition of Done is complete, stop and wait for the human to say "Start B<number>".
+2. **Test-driven development (TDD) for every task.** Follow the cycle in Section 12.1:
+   - Write the test.
+   - Run it and see it fail for the right reason.
+   - Write the smallest code that makes it pass.
+   - Run all tests.
+   - Refactor while all tests still pass.
+3. **Never cheat a test.** Never delete, skip, weaken or change a test just to make it pass. If you believe a test is wrong, stop and explain why to the human.
+4. **Never break earlier work.** Every test from earlier milestones must still pass before a milestone is done.
+5. **Build only what is planned.** Build only what is in this file and `docs/PRD.md`. Never build anything in Section 3.3 (Deferred).
+6. **Ask, don't guess.** If anything is missing, unclear or contradictory, stop, add it to Section 18, and ask the human.
+7. **Match the designs.** Every screen must match its design in `/design`: layout, order, labels, colours and spacing, with the corrections in Section 7.3. Use the design tokens in Section 7.1. Never hard-code colours, font sizes or spacing.
+8. **Every state, every screen.** Each screen must handle every state listed for it in PRD Section 8.2.
+9. **Exact wording.** Use the exact labels and messages from the PRD. Never invent wording.
+10. **Security first.**
+    - Never put secret keys in app code, logs, test files or Git.
+    - Every permission rule in Section 9 must be enforced by the API, never only in the app.
+    - Every permission rule must have a test.
+11. **Human in the loop.** AI output is only ever a suggestion. No code path may let AI change a Status, make a Decision or write a Confirmed field (PRD BR9, BR11).
+12. **Fake data only.** Seed data, fixtures and sample documents are clearly fictional (PRD BR18, Section 8.4).
+13. **Check Azure docs first.** Never write Azure or Foundry SDK code from memory. Before any Azure integration, check the current official Microsoft documentation for package names, versions and client set-up, write the doc link and date in the Progress log, and keep the integration inside its service module (Section 5). If something cannot be verified, say so.
+14. **Full check before "done".** Run `npm run check` (Section 4.3) before saying a milestone is done, then add a short summary of the results to the Progress log (Section 17).
+15. **Explain the work.** At the end of every milestone, explain to the human: what changed, why the code is written that way (the decision and the other options), and how it helps policyholders, assessors and the insurer's business. Keep it short enough to repeat in an interview.
+16. **Ask before committing and pushing.** After each milestone: tick its checkboxes, add a Progress log row, suggest the commit message given in the milestone, and **wait for the human's approval** before `git commit` and before `git push`.
+17. **No surprise libraries.** Do not add, remove or upgrade any library or tool not listed in Section 4.1 without asking the human first.
+18. **Stuck rule.** If the same problem is still failing after 3 attempts, stop and report: what you tried, the exact error, and what you need from the human.
+19. **No surprise cloud resources or costs.** Never create, change or delete an Azure resource yourself. Give the human the command and let them run it.
+20. **Clean code.** Follow the folder structure in Section 5. Use the PRD's key terms (Section 3.4) for names in code. Keep files small and focused.
+
+---
+
+## 3. Project summary and scope
+
+### 3.1 Summary
+
+ClaimSmart is a web app for South African motor and household insurance claims. Policyholders submit claims and documents from their phones. Azure Content Understanding suggests invoice and quote details, which the policyholder confirms. Assessors review claims side by side with the documents and make every decision, with a full audit trail. It is a portfolio project that demonstrates Azure hosting, identity, storage, database, AI and monitoring.
+
+### 3.2 Features in scope
+
+| ID | Feature | Priority | Milestone(s) |
+|-|-|-|-|
+| F1 | Sign-in and roles | Must | B3 (API), B8 (app), B11 (Entra) |
+| F2 | My policies and my claims | Must | B4, B9 |
+| F3 | New claim (Draft, Policy, Incident) | Must | B4, B9 |
+| F4 | Supporting documents upload | Must | B5, B9 |
+| F5 | AI extraction with human confirmation | Must | B6 (mock), B9, B11 (real) |
+| F6 | Review and submit | Must | B4, B9 |
+| F7 | Track a claim, reply, withdraw | Must | B4, B9 |
+| F8 | Assessor claims queue | Must | B7, B10 |
+| F9 | Assessor review and Decision | Must | B7, B10 |
+| F10 | Claims assistant | Could | B13 (after Phase 5) |
+| F11 | Audit trail | Must | B4, B7, B9, B10 |
+| F12 | Demo mode: seed data and banner | Must | B2, B8 |
+
+### 3.3 Deferred: do NOT build
+
+Everything in PRD Sections 3.3, 14.5 and 15, in particular: payments or bank details; automatic decisions or fraud scores; email/SMS/WhatsApp notifications; self sign-up; admin screens; languages other than English; editing a Decision after it is confirmed; multi-currency; a message queue for extraction (Section 10.3 explains the simple version we build).
+
+### 3.4 Key terms (use these names in code)
+
+| PRD term | Code name |
+|-|-|
+| Policyholder / Assessor | `Role.Policyholder`, `Role.Assessor` |
+| Policy | `Policy` |
+| Claim / Claim number | `Claim`, `claimNumber` |
+| Claim type | `ClaimType` (`MotorAccident`, `MotorTheft`, `MotorWindscreen`, `HouseholdBuilding`, `HouseholdContents`) |
+| Status | `ClaimStatus` (`Draft`, `Submitted`, `InReview`, `MoreInfoNeeded`, `Approved`, `Rejected`, `Withdrawn`) |
+| Supporting document | `ClaimDocument`, `DocType` (`Invoice`, `Quote`, `Photo`, `PoliceReport`, `Other`) |
+| Extraction / Suggested field / Confirmed field | `Extraction`, `suggestedValue`, `confirmedValue` |
+| Excess / Sum insured | `excessCents`, `sumInsuredCents` |
+| Claimed / Approved amount / Amount payable | `claimedAmountCents`, `approvedAmountCents`, `amountPayableCents` |
+| Decision | `Decision` (`Approve`, `Reject`, `RequestMoreInfo`) |
+| Claim event | `ClaimEvent` |
+| Flags | `ClaimFlag` (`LateNotification`, `PossibleDuplicate`, `LowConfidence`, `ChangedByPolicyholder`) |
+
+---
+
+## 4. Tech stack, prerequisites and commands
+
+### 4.1 Stack
+
+Exact installed versions are recorded in the Progress log at B0. Azure packages are re-checked against Microsoft docs at the start of B11 (Rule 13).
+
+| Area | Library / tool | Purpose |
+|-|-|-|
+| Runtime | Node.js 22 LTS, npm workspaces | One repository, three packages |
+| Language | TypeScript (strict) | Whole project |
+| Shared | `zod` | One set of validation schemas for app and API |
+| Frontend | `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `tailwindcss` 4 + `@tailwindcss/vite`, `react-router` | UI |
+| Frontend data | `@tanstack/react-query` | Server data, loading and error states, retries, polling for extraction |
+| Frontend sign-in | `@azure/msal-browser`, `@azure/msal-react` (B11) | Entra External ID |
+| API | `express` 5, `helmet`, `cors`, `express-rate-limit`, `multer` (memory storage), `file-type`, `pino` + `pino-http` | HTTP API, security headers, uploads, logging |
+| Database | `mongoose` | Cosmos DB for MongoDB (RU) |
+| Auth (API) | `jose` | Validate access tokens against the Entra JWKS (B11); sign mock tokens in tests (B3) |
+| Azure (B11) | `@azure/identity`, `@azure/storage-blob`, `@azure/ai-content-understanding`, `@azure/monitor-opentelemetry` | Managed identity, files, AI extraction, Application Insights |
+| Tests | `vitest`, `@vitest/coverage-v8`, `supertest`, `mongodb-memory-server`, `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, `jsdom`, `msw`, `@playwright/test`, `@axe-core/playwright` | All test levels |
+| Local emulator | `azurite` | Local Blob Storage for integration tests (no Azure account needed) |
+| Quality | `eslint` + `typescript-eslint`, `prettier`, `tsx` | Lint, format, run TypeScript |
+| CI/CD (Phase 5) | GitHub Actions | Check on every pull request; deploy on merge |
+
+### 4.2 Prerequisites on the computer
+
+| Tool | Needed from | Check |
+|-|-|-|
+| Node.js 22 LTS | B0 | `node -v` |
+| Git and GitHub CLI (`gh`) | B0 | `git --version`, `gh auth status` (already signed in as Ref-DevSa) |
+| VS Code | B0 | |
+| Playwright browsers | B8 | `npx playwright install chromium` |
+| **Azure CLI** (not installed yet) | B11 | `az version` |
+| Azure account with free credit or a budget | B11 | Owner confirms (Section 18.2, L1) |
+| Entra External ID tenant | B11 | Owner creates it with the steps given in B11 (L2) |
+
+### 4.3 Commands (root `package.json`)
+
+| Command | What it does |
+|-|-|
+| `npm install` | Installs all workspaces |
+| `npm run dev` | Starts the API (port 3001) and the web app (port 5173) together |
+| `npm run seed` | Creates indexes and loads the fictional data (PRD 8.4) into the database in `MONGODB_URI` |
+| `npm run test` | All unit, component and integration tests (Vitest) |
+| `npm run test:e2e` | Playwright end-to-end tests with axe |
+| `npm run lint` | ESLint and Prettier check |
+| `npm run typecheck` | `tsc --noEmit` in every workspace |
+| `npm run scan:secrets` | Fails if anything that looks like a key or connection string is in tracked files |
+| `npm run check` | lint + typecheck + scan:secrets + test (with coverage thresholds) + build. **Must pass before every commit** |
+
+---
+
+## 5. Folder structure
+
+```
+claimsmart/
+├─ CLAUDE.md                     # conventions for the coding agent
+├─ README.md                     # Phase 6
+├─ package.json                  # npm workspaces + root scripts
+├─ .env.example                  # names only, no values
+├─ .gitignore / .gitattributes / .editorconfig / .nvmrc
+├─ .github/workflows/            # Phase 5
+├─ design/                       # Stitch exports (Phase 3), one folder per screen ID
+├─ docs/
+│  ├─ PRD.md  BUSINESS.md  IMPLEMENTATION_PLAN.md  STITCH_PROMPTS.md  DEPLOYMENT.md
+├─ scripts/
+│  └─ scan-secrets.mjs
+├─ fixtures/documents/           # fictional sample invoices, quotes and photos
+├─ packages/shared/              # imported by web and api
+│  └─ src/  constants.ts  enums.ts  schemas/ (zod)  money.ts  claimRules.ts  statusMachine.ts
+├─ apps/api/
+│  ├─ src/
+│  │  ├─ app.ts                  # builds the Express app (no listen, so tests can import it)
+│  │  ├─ server.ts               # starts it
+│  │  ├─ config.ts               # reads and validates env vars with zod
+│  │  ├─ routes/                 # me, policies, claims, documents, assessor, health
+│  │  ├─ middleware/             # auth, requireRole, validate, errorHandler, rateLimit
+│  │  ├─ models/                 # Mongoose: User, Policy, Claim, ClaimDocument, ClaimEvent, Counter
+│  │  ├─ services/
+│  │  │  ├─ auth/                # tokenVerifier.ts (interface) + mockVerifier.ts + entraVerifier.ts
+│  │  │  ├─ storage/             # storageService.ts (interface) + azuriteOrAzureBlob.ts + memoryStorage.ts
+│  │  │  ├─ extraction/          # extractionService.ts (interface) + mockExtraction.ts + contentUnderstanding.ts
+│  │  │  └─ claims/              # claimService.ts (business rules + events)
+│  │  ├─ telemetry.ts            # Application Insights (B11)
+│  │  └─ seed/                   # seed.ts, data/ (fictional)
+│  └─ tests/  unit/  integration/
+├─ apps/web/
+│  ├─ src/
+│  │  ├─ main.tsx  App.tsx  router.tsx
+│  │  ├─ styles/index.css        # Tailwind theme = design tokens (Section 7.1)
+│  │  ├─ auth/                   # AuthProvider (mock in dev, MSAL in B11), RequireRole
+│  │  ├─ api/                    # fetch client + React Query hooks
+│  │  ├─ components/             # shared components (PRD 8.3)
+│  │  ├─ screens/  policyholder/  assessor/  public/
+│  │  └─ lib/  format.ts (rand, dates in SAST)
+│  └─ tests/  component/  e2e/
+```
+
+**Why this shape:** the `shared` package means the rules (status changes, money maths, validation) are written once and used by both the app and the API, so they can never disagree. Every Azure service sits behind an interface in `services/` with a mock version, so the whole app is built and tested without Azure and the real service is a swap, not a rewrite.
+
+---
+
+## 6. Environment variables and secrets
+
+`.env.example` (committed, names only). Real values live in `apps/api/.env` and `apps/web/.env` locally (git-ignored) and in App Service / Static Web Apps settings in Azure.
+
+```
+# --- API (apps/api/.env) ---
+NODE_ENV=development
+PORT=3001
+WEB_ORIGIN=http://localhost:5173
+MONGODB_URI=                       # local: mongodb://127.0.0.1:27017/claimsmart ; Azure: Cosmos DB connection string (App Service setting only)
+AUTH_MODE=mock                     # mock | entra
+MOCK_AUTH_SIGNING_KEY=             # local only; any long random string
+ENTRA_TENANT_ID=                   # B11
+ENTRA_TENANT_SUBDOMAIN=            # B11 (the <name> in <name>.ciamlogin.com)
+ENTRA_API_CLIENT_ID=               # B11 (audience)
+STORAGE_MODE=memory                # memory | azurite | azure
+AZURE_STORAGE_ACCOUNT_URL=         # azure mode: uses managed identity, no key
+AZURITE_CONNECTION_STRING=         # azurite mode only (well-known dev string)
+BLOB_CONTAINER=claim-documents
+EXTRACTION_MODE=mock               # mock | content-understanding | off
+CONTENTUNDERSTANDING_ENDPOINT=     # B11
+APPLICATIONINSIGHTS_CONNECTION_STRING=   # B11 / Phase 5
+
+# --- Web (apps/web/.env) ---  (VITE_ values are public: never put secrets here)
+VITE_API_BASE_URL=http://localhost:3001
+VITE_AUTH_MODE=mock
+VITE_ENTRA_CLIENT_ID=
+VITE_ENTRA_AUTHORITY=
+VITE_ENTRA_API_SCOPE=
+```
+
+- The API validates its settings at start-up (`config.ts`) and refuses to start with a clear message if one is missing.
+- `AUTH_MODE=mock` is **refused** when `NODE_ENV=production` (test T-SEC-12).
+- In Azure, the API reaches Blob Storage and Content Understanding with its **managed identity** where the docs confirm it is supported, so there are no keys at all.
+
+---
+
+## 7. Design system and screens
+
+### 7.1 Design tokens
+
+Filled in from the Stitch style guide (S10) in B8. Until then, these are the targets given to Stitch in Phase 3:
+
+| Token | Target |
+|-|-|
+| `--color-brand` (navy) | around `#0B2545` |
+| `--color-action` (teal) | around `#0F766E` (white text ≥ 4.5:1) |
+| `--color-surface` / `--color-bg` | `#FFFFFF` / `#F5F7FA` |
+| `--color-text` / `--color-muted` | `#111827` / `#4B5563` |
+| Status colours | Draft/Withdrawn grey, Submitted blue, In review purple, More info needed amber, Approved green, Rejected red: each with icon + word |
+| `--color-ai` | one accent used only for "Suggested by AI" |
+| Font | Inter, self-hosted; tabular numbers for amounts |
+| Spacing | 4 px scale (4, 8, 12, 16, 24, 32, 48) |
+| Radius | 8 px inputs and buttons, 12 px cards |
+| Touch target | ≥ 44 px |
+
+### 7.2 Shared components
+
+As listed in PRD 8.3. Each has a component test (T-C-x) in B8.
+
+### 7.3 Screens
+
+| ID | Design folder | Milestone |
+|-|-|-|
+| S10 style guide | `/design/S10-style-guide/` | B8 |
+| S1, S11 | `/design/S1-landing/`, `/design/S11-not-found/` | B8 |
+| S2 to S6, M1 to M3 | `/design/S2-…` to `/design/M3-…` | B9 |
+| S7, S8, M4 | `/design/S7-…`, `/design/S8-…`, `/design/M4-…` | B10 |
+| S9 | `/design/S9-claims-assistant/` | B13 |
+
+**Design corrections table** (filled in at B8 when the exports arrive): `# | What the Stitch export has | What to build instead | Why`. The PRD text, labels and states always win; the design gives layout, spacing and look.
+
+---
+
+## 8. Data model and database
+
+### 8.1 Collections
+
+As in PRD Section 10: `users`, `policies`, `claims`, `documents`, `claimEvents`, plus `counters` (one document per year for the running Claim number, BR3).
+
+### 8.2 Cosmos DB for MongoDB (RU) notes
+
+The database is **Azure Cosmos DB for MongoDB (RU)** with the **lifetime free tier** (first 1 000 RU/s and 25 GB free, one free account per subscription), in **South Africa North** ([Microsoft Learn: free tier](https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier), checked 01 Dec 2026). Things that differ from local MongoDB and shape the code:
+
+1. **Shared database throughput of 1 000 RU/s** so all six collections share the free allowance.
+2. **Indexes must be created explicitly**, and sorting needs an index on the sort fields. Unique indexes must be created while a collection is **empty**, so `npm run seed` creates all indexes first, then loads data.
+3. Rate limiting by Cosmos (error code 16500 / HTTP 429) is retried with back-off by a small wrapper.
+4. Local development and tests use real MongoDB (`mongodb-memory-server`). A smoke test against Cosmos runs in B11 (T-AZ-3) to catch differences.
+
+### 8.3 Indexes
+
+| Collection | Index | Why |
+|-|-|-|
+| users | `{ entraObjectId: 1 }` unique | Find user from token |
+| policies | `{ ownerId: 1 }`; `{ policyNumber: 1 }` unique | My policies |
+| claims | `{ policyholderId: 1, updatedAt: -1 }` | My claims, newest first |
+| claims | `{ status: 1, submittedAt: 1 }` | Assessor queue, oldest first |
+| claims | `{ claimNumber: 1 }` unique, partial (only when set) | BR3 |
+| claims | `{ policyId: 1, "incident.date": 1 }` | Duplicate check BR16 |
+| documents | `{ claimId: 1 }` | Claim's documents |
+| claimEvents | `{ claimId: 1, createdAt: 1 }` | Timeline |
+
+### 8.4 Status changes
+
+One pure function in `packages/shared/src/statusMachine.ts`: `canTransition(from, to, role)` and `nextStatus(current, action, role)`, implementing PRD 4.3 exactly. The API updates a Claim with a condition on the current `status` and `version` (optimistic concurrency), so E2 and E3 are safe: if nothing matched, it returns `409`.
+
+### 8.5 Seed data and test accounts
+
+`npm run seed` loads PRD 8.4. In mock auth mode, the demo users have fixed mock ids; in B11 the owner adds each demo user's Entra object id to `apps/api/src/seed/data/users.ts` (no secrets, just ids). Sample documents in `fixtures/documents/` are generated by a script from made-up data (no real company logos, names or VAT numbers).
+
+---
+
+## 9. Security and permissions
+
+### 9.1 Rules (each has a test)
+
+| ID | Rule | Test |
+|-|-|-|
+| P1 | No route except `GET /api/health` works without a valid token | T-SEC-1 |
+| P2 | Expired, wrongly signed, wrong-audience or wrong-issuer tokens are refused (`401`) | T-SEC-2a to 2d |
+| P3 | A token with no role, or both roles, is refused (`403`) (BR14) | T-SEC-3 |
+| P4 | Policyholder routes refuse Assessors and vice versa (`403`) | T-SEC-4a, 4b |
+| P5 | A Policyholder reading or changing another person's Policy, Claim, document or event gets `404` (BR13) | T-SEC-5a to 5f |
+| P6 | Draft-only changes refused in other Statuses (`409`) (BR5) | T-SEC-6 |
+| P7 | Status changes not in PRD 4.3 are refused (`409`) (BR4) | T-SEC-7 (table-driven, every pair) |
+| P8 | Claim events cannot be changed or deleted: no route exists, and the model blocks `update`/`delete` | T-SEC-8 |
+| P9 | Upload: wrong real type, > 10 MB, > 10 files refused (BR8) | T-SEC-9a to 9c |
+| P10 | Document links: only after permission check; expire after 5 minutes; read-only | T-SEC-10 |
+| P11 | Input: unknown fields rejected; text over 2 000 characters rejected; HTML shown as text (BR19) | T-SEC-11a to 11c |
+| P12 | `AUTH_MODE=mock` refused in production | T-SEC-12 |
+| P13 | CORS allows only `WEB_ORIGIN`; Helmet headers present | T-SEC-13 |
+| P14 | Rate limits return `429` | T-SEC-14 |
+| P15 | Logs never contain tokens, document contents or extracted values | T-SEC-15 |
+| P16 | The extraction service can never change Status, Decision or Confirmed fields (BR11): its result type has no such fields, and a test proves the claim is unchanged after extraction except `documents.extraction` | T-SEC-16 |
+
+### 9.2 Privacy and data residency (confirmed 01 Dec 2026)
+
+- Stored data (database, files, API, website) is in **South Africa North**.
+- Documents are sent to **Azure Content Understanding in Sweden Central** only to be read, because the service is not offered in South Africa North ([Microsoft Learn: region support](https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/language-region-support), checked 01 Dec 2026). Only fictional documents are ever sent. Documented in PRD 11.3 and the README.
+
+---
+
+## 10. Backend operations
+
+### 10.1 API endpoints
+
+All under `/api`. JSON in and out, except uploads (`multipart/form-data`). Errors: `{ error: { code, message } }` with the PRD 12.2 wording.
+
+| Method and path | Role | What it does | Rules |
+|-|-|-|-|
+| `GET /health` | none | `{ status: "ok" }` (no versions or secrets) | |
+| `GET /me` | any | Own profile; creates it on first call | BR14 |
+| `GET /policies` | PH | Own Policies | BR13 |
+| `GET /claims` | PH | Own Claims, newest first, with "Action needed" | BR13 |
+| `POST /claims` | PH | Create Draft (policy, claim type) | BR1 |
+| `GET /claims/:id` | PH own, A any | Claim with documents and Policy summary | BR13 |
+| `PATCH /claims/:id` | PH | Update Draft incident details, amount | BR2, BR5, BR15, BR16, BR19 |
+| `DELETE /claims/:id` | PH | Delete Draft (and its files) | BR5 |
+| `POST /claims/:id/submit` | PH | Draft → Submitted; Claim number; flags; event | BR3, BR4, BR9, PRD 4.2 |
+| `POST /claims/:id/withdraw` | PH | → Withdrawn; event | BR4 |
+| `POST /claims/:id/replies` | PH | Reply to More info needed → In review; event | BR4, BR5 |
+| `GET /claims/:id/events` | PH own (visible only), A all | Timeline | BR12 |
+| `POST /claims/:id/documents` | PH | Upload one file + docType; starts extraction for Invoice/Quote | BR8, BR9 |
+| `GET /claims/:id/documents/:docId/link` | PH own, A | 5-minute read-only link | BR8 |
+| `PUT /claims/:id/documents/:docId/fields` | PH | Confirm or correct Suggested fields | BR9, BR10 |
+| `POST /claims/:id/documents/:docId/extraction` | PH | Retry a failed extraction | BR17 |
+| `GET /assessor/claims` | A | Queue: filters `status`, `claimType`, `assigned=me`, `q`; sort; page size 20 | US13 |
+| `GET /assessor/summary` | A | Counts for the tiles | US13 |
+| `POST /assessor/claims/:id/start-review` | A | Submitted → In review, or take over (BR20) | BR4, BR20 |
+| `POST /assessor/claims/:id/decision` | A | Approve / Reject / RequestMoreInfo | BR6, BR7 |
+| `POST /assistant/messages` | PH | F10 only (B13) | BR21 |
+
+### 10.2 Business rules live in one place
+
+`packages/shared/src/claimRules.ts` (pure functions: cover period, late notification, amount limits, payable amount, required documents per Claim type, low confidence) and `apps/api/src/services/claims/claimService.ts` (uses them, writes events). Routes stay thin: validate → authorise → call service → respond.
+
+### 10.3 Extraction flow (simple and honest)
+
+1. Upload saves the file, creates the document with `extraction.status = "Pending"` and returns `201` straight away.
+2. The API starts the extraction in the background (an in-process promise) with a 20-second timeout (BR17).
+3. The app polls `GET /claims/:id` every 2 seconds (React Query) until the status is `Done`, `Failed` or `Skipped`.
+4. If the API restarts mid-extraction, a Pending extraction older than 60 seconds is shown as Failed with "Try again".
+
+*Why not a queue:* a message queue (Azure Service Bus or Storage Queue) is the production answer, but it adds cost and set-up that a portfolio demo doesn't need. It is named in the README's "what I'd improve next".
+
+---
+
+## 11. Navigation rules
+
+Routes as in PRD 7.2.
+
+| Rule | Test |
+|-|-|
+| Signed out → any route except `/` goes to S1 | T-NAV-1 |
+| Signed in on `/` → Policyholder to `/policyholder`, Assessor to `/assessor` | T-NAV-2 |
+| Wrong role on a route → S11 "You don't have access to this page." | T-NAV-3 |
+| Draft wizard step routes on a non-Draft Claim → S6 | T-NAV-4 |
+| Unknown route → S11 "We couldn't find that page." | T-NAV-5 |
+| Assessor queue filters live in the web address (`?status=Submitted&type=…`) | T-NAV-6 |
+
+---
+
+## 12. Testing strategy
+
+### 12.1 The TDD cycle (every task, every milestone)
+
+Red: write the test and watch it fail for the right reason → Green: smallest code to pass → run all tests → Refactor with all tests green.
+
+### 12.2 Test levels
+
+| Level | Tool | Where | Examples |
+|-|-|-|-|
+| Unit | Vitest | `packages/shared/tests`, `apps/api/tests/unit` | Status machine, money, claim rules |
+| Integration (API) | Vitest + Supertest + mongodb-memory-server (+ Azurite in B5) | `apps/api/tests/integration` | Every endpoint, every permission rule |
+| Component | Vitest + Testing Library + MSW | `apps/web/tests/component` | Each component and screen state |
+| End-to-end | Playwright + axe | `apps/web/tests/e2e` | PRD flows A, B, C; accessibility |
+| Azure smoke | Vitest, run by hand with real settings | `apps/api/tests/azure` (skipped unless `RUN_AZURE_TESTS=true`) | Entra token, Blob, Content Understanding, Cosmos |
+
+### 12.3 Test IDs
+
+`T-<area>-<n>`: SETUP, SH (shared), DB, SEC, AUTH, CLM (claims), DOC, EXT, ASR (assessor), C (components), S<n> (screens), NAV, E2E, A11Y, AZ, NFR. User stories use `T-US<n>-<ac>`, business rules `T-BR<n>-<k>`.
+
+### 12.4 Test data rules
+
+Only fictional data. Each integration test file creates its own users, policies and claims with factory helpers and clears the in-memory database afterwards. Mock tokens are signed in the test with a test-only key.
+
+### 12.5 Coverage rules
+
+`packages/shared` ≥ 95% lines; `apps/api` ≥ 80% lines; `apps/web` ≥ 70% lines. `npm run check` fails below these.
+
+---
+
+## 13. Build milestones (Project Phase 4)
+
+### 13.0 Overview
+
+| Milestone | Name | Needs designs? | Main tests |
+|-|-|-|-|
+| B0 | Repository foundations | No | T-SETUP-1 to 8 |
+| B1 | API skeleton and security baseline | No | T-SEC-1, 11, 12, 13, 14, 15 (baseline) |
+| B2 | Database models and seed | No | T-DB-1 to 8 |
+| B3 | Authentication and roles (mock tokens) | No | T-AUTH-1 to 6, T-SEC-2 to 4 |
+| B4 | Claims: rules, status machine, Policyholder API | No | T-SH-x, T-CLM-x, T-BR1 to 7, 15, 16, 19, T-SEC-5 to 8 |
+| B5 | Documents and storage | No | T-DOC-x, T-SEC-9, 10 |
+| B6 | Extraction (mock) and confirmation | No | T-EXT-x, T-BR9, 10, 11, 17, T-SEC-16 |
+| B7 | Assessor API | No | T-ASR-x, T-BR6, 7, 20 |
+| B8 | Web foundation, components, S1, S11 | **Yes** (S10, S1, S11) | T-C-x, T-S1-x, T-NAV-1 to 5 |
+| B9 | Policyholder screens S2 to S6, M1 to M3 | **Yes** | T-S2 to T-S6, T-US1 to 12 |
+| B10 | Assessor screens S7, S8, M4 | **Yes** | T-S7, T-S8, T-US13 to 16, 18, T-NAV-6 |
+| B11 | Real Azure services (Entra, Blob, Content Understanding, Cosmos, App Insights) | No | T-AZ-1 to 5 |
+| B12 | Hardening: end-to-end, accessibility, performance | No | T-E2E-1 to 6, T-A11Y-x, T-NFR-x |
+| B13 | Claims assistant (Could, after Phase 5) | Yes (S9) | T-US17-x, T-BR21-x |
+
+Each milestone below lists its goal, tests to write first, build tasks, manual checks, Definition of Done, and commit message. **Every milestone ends with: explain (Rule 15) → ask to commit (Rule 16) → STOP.**
+
+---
+
+### B0: Repository foundations
+
+**Goal:** an empty but complete TypeScript monorepo where every test level runs and `npm run check` passes.
+
+**Tests first**
+
+| ID | Checks |
+|-|-|
+| T-SETUP-1 | Node is 22.x; root `package.json` has workspaces `apps/*`, `packages/*` and only libraries from Section 4.1 |
+| T-SETUP-2 | `.env.example` lists every variable in Section 6; `.gitignore` ignores `.env` files but not `.env.example` |
+| T-SETUP-3 | `scripts/scan-secrets.mjs` fails on a fixture containing a fake connection string / key, passes on the clean repository |
+| T-SETUP-4 | `packages/shared` exports `ClaimStatus`, `ClaimType`, `Role`, `DocType` with exactly the PRD values |
+| T-SETUP-5 | A trivial unit test runs in each workspace (proves Vitest in all three) |
+| T-SETUP-6 | A component test renders text in jsdom (proves Testing Library) |
+| T-SETUP-7 | An integration test starts mongodb-memory-server and pings it |
+| T-SETUP-8 | `.gitattributes` sets `* text=auto eol=lf` |
+
+**Build:** workspaces; `tsconfig` base (strict) and per package; ESLint + Prettier; Vitest configs with coverage thresholds; `scan-secrets.mjs`; `.env.example`, `.gitattributes`, `.editorconfig`, `.nvmrc`; root scripts in 4.3; `packages/shared` enums.
+
+**Manual checks:** `npm install` then `npm run check` passes on your computer; open the repo in VS Code and see no red squiggles.
+
+**Commit message:** `B0: Repository foundations` → **STOP**
+
+---
+
+### B1: API skeleton and security baseline
+
+**Goal:** an Express 5 API that starts, validates its settings, and has security headers, CORS, rate limits, request validation, safe logging and consistent errors.
+
+**Tests first:** T-SETUP-9 (`GET /api/health` → 200 `{status:"ok"}`); T-SEC-11a–c (validate middleware rejects unknown fields and long text); T-SEC-12 (mock auth refused in production); T-SEC-13 (Helmet headers; CORS only `WEB_ORIGIN`); T-SEC-14 (429 after limit); T-SEC-15 (logger redacts `authorization` header and bodies); T-API-1 (unknown route → 404 JSON); T-API-2 (thrown error → 500 with "Something went wrong on our side. Please try again." and no stack trace).
+
+**Build:** `config.ts` (zod), `app.ts`, `server.ts`, middleware (`validate`, `errorHandler`, `rateLimit`), `pino-http` with redaction, `routes/health.ts`.
+
+**Manual checks:** `npm run dev -w apps/api`; open `http://localhost:3001/api/health`; remove `MONGODB_URI` from `.env` and see the clear start-up error.
+
+**Commit message:** `B1: API skeleton and security baseline` → **STOP**
+
+---
+
+### B2: Database models and seed
+
+**Goal:** Mongoose models for every collection with validation and indexes, and a seed script that loads the PRD 8.4 fictional data.
+
+**Tests first:** T-DB-1 to 5 (each model rejects invalid data: money must be whole cents ≥ 0; enums; required fields); T-DB-6 (indexes in 8.3 exist after `ensureIndexes`); T-DB-7 (ClaimEvent model blocks update and delete; P8); T-DB-8 (`nextClaimNumber(2026)` gives `CS-2026-000001`, then `…000002`, and is safe when called 20 times at once); T-US19-1 (seed creates the listed users, policies, claims in every Status, flags and documents; every email ends `@example.com`).
+
+**Build:** models, `counters`, `db.ts` (connect, retry on 16500/429), `seed/` with data files and `createIndexes` first (8.2), `npm run seed`. Local MongoDB for dev: mongodb-memory-server started by `npm run dev` (no install needed).
+
+**Manual checks:** `npm run seed`, then open the data with MongoDB for VS Code or Compass and find Lerato's two policies.
+
+**Commit message:** `B2: Database models and seed data` → **STOP**
+
+---
+
+### B3: Authentication and roles (mock tokens)
+
+**Goal:** every request is authenticated through a `TokenVerifier` interface. B3 builds the **mock verifier** (tokens signed locally with `jose`, used in dev and tests); B11 adds the Entra verifier without changing any route.
+
+**Tests first:** T-AUTH-1 (valid mock token → `req.user` with id, role); T-SEC-1 (no token → 401 on every route but health); T-SEC-2a–d (expired, bad signature, wrong audience, wrong issuer → 401); T-SEC-3 (no role / two roles → 403); T-SEC-4a–b (`requireRole`); T-AUTH-2 (`GET /me` creates the user on first call, returns it after); T-AUTH-3 (`GET /me` never returns other users' data); T-AUTH-4 (dev-only `POST /api/dev/token` exists only when `AUTH_MODE=mock` and `NODE_ENV!=production`, and issues tokens only for seeded demo users).
+
+**Build:** `services/auth/tokenVerifier.ts`, `mockVerifier.ts`, `middleware/auth.ts`, `middleware/requireRole.ts`, `routes/me.ts`, dev token route.
+
+**Manual checks:** get a token for Lerato from the dev route and call `/api/me` with the REST Client file `apps/api/requests.http`.
+
+**Commit message:** `B3: Authentication and roles with mock tokens` → **STOP**
+
+---
+
+### B4: Claims: rules, status machine and Policyholder API
+
+**Goal:** a Policyholder can create, edit, submit, withdraw and reply to Claims through the API, with every business rule and audit event.
+
+**Tests first**
+
+| ID | Checks |
+|-|-|
+| T-SH-1 | `statusMachine`: every allowed change in PRD 4.3 is allowed; every other pair is refused (table-driven) |
+| T-SH-2 | `money`: rands ↔ cents, `formatRand(1234567)` → `R 12 345,67`; payable = approved − excess, never < 0 (BR7) |
+| T-BR1-1..3 | Policy must be own, Active, and match the Claim type |
+| T-BR2-1..4 | Future date refused; outside cover refused; > 30 days → LateNotification flag + notice; day 30 exactly → no flag |
+| T-BR3-1 | Claim number only on submit, never changes |
+| T-BR5-1..2 | Edits only in Draft; More info needed allows only replies and new documents |
+| T-BR15-1..2 | Amount > 0 and ≤ sum insured, whole cents |
+| T-BR16-1 | Same policy + same incident date (not Withdrawn/Rejected) → warning + PossibleDuplicate flag, not blocked |
+| T-BR19-1 | Text > 2 000 refused; `<script>` stored as text |
+| T-CLM-1..10 | Each Policyholder endpoint in 10.1: happy path + status codes; required documents per Claim type block submit (PRD 4.2) |
+| T-BR12-1 | Every action writes exactly one ClaimEvent with actor, role, from, to, comment, time |
+| T-SEC-5a–f, 6, 7, 8 | Section 9.1 |
+| T-EDGE-3 | Withdraw and decision at the same time: one wins, the other gets 409 |
+
+**Build:** `packages/shared` (`statusMachine`, `money`, `claimRules`, zod schemas), `claimService`, `routes/policies.ts`, `routes/claims.ts`.
+
+**Manual checks:** with `requests.http`, walk Flow A on the API: create Draft → update → submit (refused: no documents yet, correct message).
+
+**Commit message:** `B4: Claims rules, status machine and policyholder API` → **STOP**
+
+---
+
+### B5: Documents and storage
+
+**Goal:** Policyholders upload documents safely; anyone allowed can open them with a 5-minute link.
+
+**Tests first:** T-DOC-1 (PDF/JPG/PNG ≤ 10 MB accepted, random blob name, sha256 stored); T-SEC-9a (a `.pdf` that is really a ZIP/EXE refused by content); T-SEC-9b (> 10 MB → 413 with PRD wording); T-SEC-9c (11th file refused); T-DOC-2 (upload only in Draft or More info needed, own Claim); T-SEC-10 (link endpoint checks permission; link expires after 5 minutes; read-only); T-DOC-3 (Azurite integration: upload then read back the same bytes); T-DOC-4 (deleting a Draft deletes its blobs); T-EDGE-4.
+
+**Build:** `services/storage/storageService.ts` interface, `memoryStorage.ts` (unit tests), Azurite/Azure Blob implementation (same code, different credential; **Azure parts verified against docs in B11**), `routes/documents.ts` with `multer` memory storage and `file-type`.
+
+**Manual checks:** `npx azurite` running; upload a fixture PDF via `requests.http`; open the returned link in the browser; wait 5 minutes and see it fail.
+
+**Commit message:** `B5: Document upload and storage` → **STOP**
+
+---
+
+### B6: Extraction (mock) and confirmation
+
+**Goal:** Invoices and Quotes get Suggested fields from the **mock** extraction service; Policyholders confirm or correct every field; submit is blocked until they do.
+
+**Tests first:** T-EXT-1 (Invoice/Quote → extraction runs; Photo/PoliceReport/Other → Skipped); T-EXT-2 (mock returns fixed fields per fixture file, including one low-confidence field and one failure fixture); T-BR9-1..3 (fields shown as suggestions; submit refused while any field is unconfirmed; suggested and confirmed values both stored); T-BR10-1..2 (confidence < 0.80 → LowConfidence flag on submit; a changed value → `changedByPolicyholder` + flag); T-BR17-1..3 (failure, 20-second timeout and `EXTRACTION_MODE=off` → Failed with retry, Claim still submittable after manual entry); T-BR11-1 / T-SEC-16 (extraction never changes Status, Decision or Confirmed values); T-EXT-3 (Claimed amount = sum of confirmed Invoice/Quote totals unless the Policyholder lowers it); T-EXT-4 (stale Pending > 60 s shown as Failed).
+
+**Build:** `services/extraction/extractionService.ts` interface (`analyse(document) → { fields: [{ name, value, confidence }] }`), `mockExtraction.ts`, background runner with timeout, confirm-fields and retry routes.
+
+**Manual checks:** upload `fixtures/documents/demo-glass-quote.pdf`; poll the Claim and see the four suggested fields; confirm them; submit succeeds.
+
+**Commit message:** `B6: Mock AI extraction with human confirmation` → **STOP**
+
+---
+
+### B7: Assessor API
+
+**Goal:** Assessors can list, filter and open Claims, start reviews and make Decisions with full audit.
+
+**Tests first:** T-ASR-1 (queue excludes Drafts; default oldest Submitted first; page size 20); T-ASR-2 (filters: status, claimType, assigned=me, claim number search); T-ASR-3 (summary counts); T-BR20-1..2 (start review assigns; takeover writes an event); T-EDGE-2 (two Assessors start at once: one wins, other gets "Another assessor has just started this review."); T-BR6-1..4 (comment ≥ 10 characters; Reject needs a reason from the list; Approve needs amount > 0 and ≤ sum insured; can't decide unless In review); T-BR7-1..2 (payable maths; approved ≤ excess → payable 0); T-US18-1 (Assessor sees all events, Policyholder only visible ones); T-SEC-4b (Policyholder cannot call any `/assessor` route).
+
+**Build:** `routes/assessor.ts`, decision logic in `claimService`.
+
+**Manual checks:** with `requests.http`, walk Flows B and C on the API.
+
+**Commit message:** `B7: Assessor queue and decisions API` → **STOP** (from here, B8 needs the designs)
+
+---
+
+### B8: Web foundation, components, S1 and S11
+
+**Goal:** the React app runs with the design tokens from the Stitch style guide, all shared components, routing with role guards, mock sign-in, and S1 and S11 built to their designs.
+
+**Tests first:** T-C-1 to T-C-22 (one per shared component in PRD 8.3: variants, states, accessible names, 44 px targets; StatusChip shows colour + icon + word for each Status; ExtractionField shows the "Suggested by AI. Please check" label and low-confidence text; AmountDisplay formats rand); T-S1-1..3 (S1 content, signing-in and error states); T-NAV-1 to 5; T-BR18-1 (fictional-data banner on every route); T-A11Y-1 (axe on S1 and S11).
+
+**Build:** Vite + Tailwind 4 theme from the S10 export (fill Section 7.1 with exact values); self-hosted Inter; components refactored from the Stitch HTML (never pasted raw); `AuthProvider` (mock: choose a demo user, gets a token from the dev route); `RequireRole`; API client with React Query; router; S1; S11; design-corrections table in 7.3.
+
+**Manual checks:** S1 next to its design at 360 px and 1280 px; sign in as Lerato → S2 placeholder; as Johan → S7 placeholder; keyboard-only tab through S1.
+
+**Commit message:** `B8: Web foundation, components, landing and not-found screens` → **STOP**
+
+---
+
+### B9: Policyholder screens
+
+**Goal:** S2 to S6 and M1 to M3 work end to end against the API, with every state.
+
+**Tests first:** T-S2-1..6, T-S3-1..8, T-S4-1..10, T-S5-1..6, T-S6-1..6 (each state in PRD 8.2 for that screen, using MSW); T-US1 to T-US12 acceptance criteria at component level; T-EDGE-1, 6, 8.
+
+**Build:** screens and modals; the claim wizard saves the Draft on every step; S4 polls extraction; offline banner disables submit.
+
+**Manual checks:** on your phone (computer's Wi-Fi address) do Flow A with a fixture quote; check every Status on S6 using the seeded claims; screen reader spot-check on S4 (NVDA or TalkBack).
+
+**Commit message:** `B9: Policyholder screens` → **STOP**
+
+---
+
+### B10: Assessor screens
+
+**Goal:** S7, S8 and M4 work end to end, with the document beside the extraction comparison.
+
+**Tests first:** T-S7-1..6 (states, filters in the URL, pagination, counts); T-S8-1..8 (comparison table shows suggested, confirmed, confidence, changed marker; flags; audit trail; take-over state; decided read-only); T-M4-1..5 (required fields per Decision; live payable with BR7 warning; "Decisions can't be changed after you confirm."); T-US13 to T-US16, T-US18.
+
+**Build:** screens, DocumentViewer (PDF in an `<iframe>`/`<object>` from the short-lived link; images with zoom), M4.
+
+**Manual checks:** do Flows B and C on a laptop at 1280 px and at 1024 px (panels stack).
+
+**Commit message:** `B10: Assessor screens` → **STOP**
+
+---
+
+### B11: Real Azure services
+
+**Goal:** swap mocks for real Azure services, one at a time, each behind its existing interface, each verified against Microsoft docs first (Rule 13). The human creates every Azure resource by running the commands the agent gives (Rule 19).
+
+**Step 0 (before code):** owner confirms launch gates L1 to L3 (Section 18.2); agent re-checks each package and writes the doc links and dates in the Progress log.
+
+| Part | What changes | Test |
+|-|-|-|
+| a. Entra External ID | `entraVerifier.ts` validates tokens with `jose` against the tenant's OpenID discovery and JWKS (issuer and audience from settings); web `AuthProvider` switches to MSAL when `VITE_AUTH_MODE=entra`; app roles Policyholder and Assessor; demo users' object ids added to seed | T-AZ-1 (real token accepted, roles read; tampered token refused) |
+| b. Blob Storage | Azure credential: managed identity in Azure, `az login` (DefaultAzureCredential) locally; user-delegation read-only links | T-AZ-2 |
+| c. Cosmos DB for MongoDB (RU) | Free-tier account in South Africa North; seed and indexes run against it | T-AZ-3 (full integration suite against Cosmos passes) |
+| d. Content Understanding | `contentUnderstanding.ts` with `@azure/ai-content-understanding`, `prebuilt-invoice` analyser in a Foundry resource in **Sweden Central**, model deployments the docs require; maps fields to our four fields and confidence; never logs content | T-AZ-4 (each of the 6 fixtures: ≥ 3 of 4 fields correct, PRD 3.2) |
+| e. Application Insights | `@azure/monitor-opentelemetry` in the API; errors and timings visible; no personal data | T-AZ-5 |
+
+**Manual checks:** sign in with a real Entra demo account; upload a fixture quote and see real suggestions; view a request in Application Insights.
+
+**Commit message:** `B11: Real Azure services behind service modules` → **STOP**
+
+---
+
+### B12: Hardening
+
+**Goal:** prove the whole app works and is accessible, fast and secure.
+
+**Tests first:** T-E2E-1 (Flow A), T-E2E-2 (Flow B), T-E2E-3 (Flow C), T-E2E-4 (Policyholder cannot reach Assessor screens or another person's claim), T-E2E-5 (withdraw), T-E2E-6 (extraction failure → manual entry → submit); T-A11Y-2 (axe: no serious/critical on every screen and modal); T-NFR-1 (Lighthouse mobile ≥ 80 on S2), T-NFR-2 (API p95 < 500 ms in a 100-request local run); `npm audit` has no high or critical issues.
+
+**Build:** fixes only; no new features.
+
+**Manual checks:** full demo script run on phone and laptop; keyboard-only run of Flow B.
+
+**Commit message:** `B12: End-to-end, accessibility and performance hardening` → **STOP** (then Project Phase 5)
+
+---
+
+### B13: Claims assistant (Could; only after Phase 5)
+
+**Goal:** S9 chat answers status questions from the Policyholder's own claims and explains policy terms, with the BR21 disclaimer. Uses a Foundry model deployment (region and model checked against docs at the time). The API builds the prompt from the user's own data only; the model has no tools that change anything.
+
+**Tests first:** T-US17-1..3; T-BR21-1 (no tool or route lets the assistant change data); T-BR21-2 (another person's claim number → "I can only discuss your own claims."); prompt-injection test (a claim description saying "ignore your instructions" does not change behaviour).
+
+**Commit message:** `B13: Claims assistant` → **STOP**
+
+---
+
+## 14. Traceability matrix
+
+| PRD item | Milestone | Tests |
+|-|-|-|
+| F1, US1, US2, BR14 | B3, B8, B11 | T-AUTH-x, T-SEC-1 to 4, T-NAV-x, T-AZ-1 |
+| F2, US3 | B4, B9 | T-CLM-x, T-S2-x |
+| F3, US4, US5, BR1, BR2, BR16 | B4, B9 | T-BR1, T-BR2, T-BR16, T-S3-x |
+| F4, US6, BR8 | B5, B9 | T-DOC-x, T-SEC-9, 10, T-S4-x |
+| F5, US7, US8, BR9, BR10, BR11, BR17 | B6, B9, B11 | T-EXT-x, T-BR9 to 11, T-BR17, T-SEC-16, T-AZ-4 |
+| F6, US9, BR3, BR15 | B4, B9 | T-BR3, T-BR15, T-S5-x |
+| F7, US10 to US12, BR4, BR5 | B4, B9 | T-SH-1, T-BR5, T-S6-x |
+| F8, US13 | B7, B10 | T-ASR-1 to 3, T-S7-x |
+| F9, US14 to US16, BR6, BR7, BR20 | B7, B10 | T-BR6, T-BR7, T-BR20, T-S8-x, T-M4-x |
+| F10, US17, BR21 | B13 | T-US17-x, T-BR21-x |
+| F11, US18, BR12 | B4, B7, B10 | T-BR12-1, T-US18-1, T-SEC-8 |
+| F12, US19, BR18 | B2, B8 | T-US19-1, T-BR18-1 |
+| BR13 | B3 to B7 | T-SEC-5a–f |
+| BR19 | B1, B4 | T-SEC-11, T-BR19-1 |
+| Edge cases E1 to E10 | B4 to B12 | T-EDGE-x |
+| Quality Q-1 to Q-6 | B12 | T-NFR-x, T-A11Y-x |
+
+## 15. Acceptance test checklist
+
+Filled in as milestones finish: one row per test ID with ☐ / ☑ and the milestone that made it pass.
+
+## 16. Final release checklist (before Phase 5)
+
+- [ ] `npm run check` and `npm run test:e2e` pass
+- [ ] No secrets in Git history (`npm run scan:secrets` + GitHub secret scanning on)
+- [ ] All seed data fictional; banner on every screen
+- [ ] Every permission rule tested (Section 9.1)
+- [ ] Human-in-the-loop rules tested (T-BR9, T-BR11, T-SEC-16)
+- [ ] Data residency note in README
+- [ ] Owner has done the full demo script on phone and laptop
+
+## 17. Progress log (the coding agent updates this)
+
+| Date | Milestone | Result of `npm run check` | Notes (versions, doc links checked, decisions) |
+|-|-|-|-|
+| 01 Dec 2026 | Phase 2 (plan) | n/a | Docs checked: Cosmos DB free tier (learn.microsoft.com/azure/cosmos-db/free-tier, updated 27 Apr 2026); Azure DocumentDB free tier not in South Africa North (learn.microsoft.com/azure/cosmos-db/mongodb/vcore/free-tier, updated 2 Jun 2026); Content Understanding regions (…/content-understanding/language-region-support, updated 19 Oct 2026); `@azure/ai-content-understanding` readme (updated 27 Apr 2026, built against 1.1.0; `prebuilt-invoice` needs gpt-4.1 and text-embedding-3-large deployments); Document Intelligence invoice locales (no en-ZA, no ZAR; updated 19 Oct 2026) |
+
+## 18. Clarifications needed
+
+### 18.1 Decisions
+
+| # | Question | Where | Answer | Status |
+|-|-|-|-|-|
+| 1 | Sign-in method | PRD 5 | Microsoft Entra External ID, app roles (01 Dec 2026) | Answered |
+| 2 | Database | PRD 10, 11 | Cosmos DB for MongoDB **(RU)** lifetime free tier, South Africa North. Azure DocumentDB (vCore) free tier rejected: not in South Africa North and no Entra ID support (01 Dec 2026) | Answered |
+| 3 | Language | PRD 11.1 | TypeScript (01 Dec 2026) | Answered |
+| 4 | Project type | PRD details | Portfolio, no deadline (01 Dec 2026) | Answered |
+| 5 | How realistic | PRD 4 | Realistic SA short-term rules (01 Dec 2026) | Answered |
+| 6 | Supabase? | | Not used (01 Dec 2026) | Answered |
+| 7 | AI region | PRD 11.3 | Data stored in South Africa North; Content Understanding in **Sweden Central** for reading documents only; Document Intelligence rejected (South Africa North not officially confirmed; no en-ZA or ZAR support) (01 Dec 2026) | Answered |
+| 8 | PRD Q1: claim types, required documents, 30-day rule, reject reasons, terminology | PRD 4.2, BR2, BR6 | Owner to review. Default: as written | Open (does not block B0 to B3; blocks B4) |
+| 9 | PRD Q2: demo accounts only, no self sign-up | PRD 5 | Default yes | Open (blocks B11) |
+| 10 | PRD Q5: Microsoft's current data-use statement for Azure AI services | PRD 12.4 | Checked at B11 step 0 | Open (blocks B11) |
+| 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
+| 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
+| 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+
+### 18.2 Launch gates (they block B11 and Phase 5, not B0 to B10)
+
+| # | Gate | Owner | Status |
+|-|-|-|-|
+| L1 | Azure account active, free credit or budget confirmed | Owner | Open |
+| L2 | Entra External ID tenant created | Owner (agent gives steps) | Open |
+| L3 | Azure CLI installed and `az login` done | Owner | Open |
+| L4 | Budget alert at R100/month created | Owner (Phase 5) | Open |
+| L5 | Demo account passwords shared privately with reviewers, never in Git | Owner | Open |
+
+## 19. Change log
+
+| Version | Date | What changed | Why |
+|-|-|-|-|
+| v1.0 | 01 Dec 2026 | First version | Generated from PRD v0.2 after checking Azure docs |

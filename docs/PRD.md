@@ -1,6 +1,6 @@
 # ClaimSmart: Product Requirements Document
 
-Refilwe Segoe · Draft v0.1 · 01 Dec 2026
+Refilwe Segoe · Draft v0.2 · 01 Dec 2026
 
 > **Fictional data only.** Every person, policy, vehicle, address, invoice and claim in this document and in the app is made up. No real personal data is used anywhere.
 
@@ -12,14 +12,15 @@ Refilwe Segoe · Draft v0.1 · 01 Dec 2026
 | Author | Refilwe Segoe |
 | Type of project | Personal portfolio project (for job applications at banks, insurers and fintechs) |
 | Repository | GitHub: name to be added (Q6, Section 15.3). This file is `docs/PRD.md` |
-| Version | v0.1 |
+| Version | v0.2 |
 | Status | Draft: waiting for the owner's review |
-| Related documents | `docs/BUSINESS.md` (users, impact and business model); `docs/IMPLEMENTATION_PLAN.md` (Phase 2 of the build) |
+| Related documents | `docs/BUSINESS.md` (users, impact and business model); `docs/IMPLEMENTATION_PLAN.md` (how it is built) |
 
 ## Change log
 
 | Version | Date | Section(s) changed | What changed |
 |-|-|-|-|
+| v0.2 | 01 Dec 2026 | 10, 11.1, 11.3, 12.5, 14.3 | Azure facts checked against Microsoft docs: database is Cosmos DB for MongoDB **(RU)** lifetime free tier in South Africa North; Content Understanding is not offered in South Africa North, so it runs in Sweden Central for reading documents only; Q3 and Q4 answered |
 | v0.1 | 01 Dec 2026 | All | First draft. Decisions from 01 Dec 2026: Microsoft Entra External ID for sign-in, Azure Cosmos DB for MongoDB, TypeScript, realistic South African short-term insurance rules, portfolio project with no deadline |
 
 ---
@@ -561,7 +562,7 @@ erDiagram
 |-|-|
 | `_id`, `claimId` (index), `actorId`, `actorRole`, `action`, `fromStatus`, `toStatus`, `comment`, `visibleToPolicyholder` (boolean), `createdAt` |
 
-> Owner to confirm in Phase 2: Cosmos DB for MongoDB free tier, South Africa North availability and the exact offering (request units or vCore). See Q3.
+> Decided 01 Dec 2026 (Q3): **Azure Cosmos DB for MongoDB (RU)** with the lifetime free tier (first 1 000 RU/s and 25 GB free, one free account per subscription) in South Africa North. The vCore offering (now called Azure DocumentDB) was rejected: its free tier is not offered in South Africa North and does not support Microsoft Entra ID. Cosmos-specific rules (explicit indexes, shared throughput) are in `docs/IMPLEMENTATION_PLAN.md` Section 8.2.
 
 ---
 
@@ -576,9 +577,9 @@ erDiagram
 | Frontend hosting | Azure Static Web Apps (Free plan) | Free, global, HTTPS by default, GitHub deploys |
 | API | Node.js + Express | Owner's stack |
 | API hosting | Azure App Service (Linux, Free F1 or Basic B1) | Simple PaaS hosting; shows AZ-900 compute concepts |
-| Database | Azure Cosmos DB for MongoDB | Inside Azure (one bill, one resource group); MongoDB code with Mongoose |
+| Database | Azure Cosmos DB for MongoDB (RU), lifetime free tier, South Africa North | Inside Azure (one bill, one resource group); data stays in South Africa; MongoDB code with Mongoose |
 | Files | Azure Blob Storage (private container) | Cheap, secure, short-lived SAS links |
-| AI extraction | Azure Content Understanding in Microsoft Foundry (prebuilt invoice analyser) | AI-901 skill; returns fields with confidence |
+| AI extraction | Azure Content Understanding in Microsoft Foundry (`prebuilt-invoice` analyser), Sweden Central | AI-901 skill; reads South African invoices flexibly because it uses a GPT model; needs model deployments that are paid per use |
 | Chat (Could) | A model deployed in Microsoft Foundry | AI-901 generative AI skill |
 | Sign-in | Microsoft Entra External ID + MSAL | Section 5 |
 | Secrets | App Service settings → Azure Key Vault later; managed identity where possible | No secrets in code |
@@ -609,7 +610,9 @@ The browser never talks to the database, Blob Storage or the AI service directly
 ### 11.3 Region
 
 - Target region: **South Africa North** (Johannesburg) for the resource group, App Service, Cosmos DB and Blob Storage, to keep data in South Africa.
-- Azure Content Understanding and some Foundry models **may not be offered in South Africa North**. If not, the AI resource goes in the nearest supported region, and this is written down as a data-residency note (Q4). Only fictional documents are ever sent.
+- Azure Content Understanding is **not offered in South Africa North** (Microsoft Learn region list, checked 01 Dec 2026). Decision (Q4): the Foundry resource for Content Understanding is in **Sweden Central**, and documents are sent there **only to be read**. Everything that stores data stays in South Africa North. Only fictional documents are ever sent.
+- Alternatives considered: Azure Document Intelligence (South Africa North not officially confirmed, and its invoice model does not list South African English or ZAR); a GPT model with a Global Standard deployment from South Africa North (stored data in South Africa, but processing can happen in any Azure region).
+- The extraction code sits behind `extractionService`, so moving to a South African option later is a one-module change.
 
 ---
 
@@ -665,7 +668,7 @@ Even though all data is fictional, ClaimSmart is designed as if it handled real 
 
 ### 12.5 Cost
 
-- Use free tiers wherever they exist: Static Web Apps Free, App Service F1 (or B1 if F1 cannot run the API), Cosmos DB free tier, Blob Storage (cents per GB), Content Understanding pay-per-page (demo volume only), Entra External ID free tier, Application Insights free data allowance.
+- Use free tiers wherever they exist: Static Web Apps Free, App Service F1 (or B1 if F1 cannot run the API), Cosmos DB lifetime free tier, Blob Storage (cents per GB), Content Understanding and its model deployments paid per use (demo volume only: cents), Entra External ID free tier, Application Insights free data allowance.
 - Every resource is in **one resource group** with tags `project=claimsmart`, `env=demo`, `owner=refilwe`.
 - A **budget alert** is set at R100 per month (Phase 5).
 - `docs/DEPLOYMENT.md` ends with the one command that deletes the whole resource group.
@@ -720,9 +723,9 @@ ClaimSmart follows Microsoft's six Responsible AI principles, which are also par
 |-|-|-|
 | Q1 | Are the claim types, required documents (4.2), the 30-day late-notification rule (BR2), reject reasons (BR6) and terms (assessor, excess, sum insured) right for SA short-term insurance? | Use as written |
 | Q2 | Demo accounts only (no self sign-up) in v1? | Yes, demo accounts only |
-| Q3 | Cosmos DB for MongoDB: request units (RU) free tier or vCore free tier, and is it offered in South Africa North? | Checked against Microsoft docs in Phase 2 |
-| Q4 | Which region for Content Understanding if South Africa North is not supported? | Nearest supported region, checked in Phase 2 |
-| Q5 | Confirm Microsoft's current data-use statement for Azure AI services | Checked in Phase 2 |
+| Q3 | Cosmos DB for MongoDB: request units (RU) free tier or vCore free tier, and is it offered in South Africa North? | **Answered 01 Dec 2026:** RU lifetime free tier, South Africa North (Section 10) |
+| Q4 | Which region for Content Understanding if South Africa North is not supported? | **Answered 01 Dec 2026:** Sweden Central, for reading documents only (Section 11.3) |
+| Q5 | Confirm Microsoft's current data-use statement for Azure AI services | Checked at build milestone B11 |
 | Q6 | GitHub repository name and visibility | `claimsmart`, public |
 | Q7 | Build the Claims assistant (F10)? | Only after all Must features are deployed |
 
