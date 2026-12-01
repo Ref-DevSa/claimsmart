@@ -114,5 +114,29 @@ export async function addDocument(
     sizeBytes: 120_000,
     sha256: createHash("sha256").update(name).digest("hex"),
     uploadedBy: claim.policyholderId,
+    // B6 (BR9): invoices and quotes carry AI suggestions the policyholder has
+    // already confirmed, so a claim built with them is ready to submit.
+    extraction:
+      docType === "Invoice" || docType === "Quote"
+        ? { status: "Done", fields: confirmedFields(claim.claimedAmountCents || 485_000) }
+        : { status: "Skipped" },
   });
+}
+
+function confirmedFields(totalCents: number) {
+  const now = new Date();
+  const values: Array<[string, string | number]> = [
+    ["supplier", "Demo Glass Fitment (Pty) Ltd"],
+    ["documentDate", "2026-11-19"],
+    ["totalAmount", totalCents],
+    ["description", "Replace windscreen"],
+  ];
+  return values.map(([name, value]) => ({
+    name,
+    suggestedValue: value,
+    confidence: 0.95,
+    confirmedValue: value,
+    confirmedAt: now,
+    changedByPolicyholder: false,
+  }));
 }

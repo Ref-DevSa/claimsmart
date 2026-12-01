@@ -118,3 +118,30 @@ Content-Type: application/pdf
 ### 15. Get a 5-minute link, then open the "url" in your browser (try again after 5 minutes: "This link has expired...")
 GET {{api}}/claims/{{draft.response.body.id}}/documents/{{doc.response.body.id}}/link
 Authorization: Bearer {{lerato.response.body.accessToken}}
+
+### ---------- AI extraction (B6). Run 1, 7 and 9 first, then upload a fixture in 14 ----------
+### Tip: in request 14 use one of the fictional fixtures, e.g.
+###   < C:/Users/DELL/Desktop/MELSOFT ACADEMY/Projects and Homeworks/ClaimSmart/fixtures/documents/tv-invoice.pdf
+### (glass-quote, panel-beater-quote, plumber-invoice, roof-repair-quote, tv-invoice, laptop-invoice, unreadable-scan)
+
+### 16. See what the AI suggested (wait a second after uploading: status goes Pending → Done)
+GET {{api}}/claims/{{draft.response.body.id}}
+Authorization: Bearer {{lerato.response.body.accessToken}}
+
+### 17. Confirm or correct the fields (here: correct the TV invoice total to R 12 999,00)
+PUT {{api}}/claims/{{draft.response.body.id}}/documents/{{doc.response.body.id}}/fields
+Authorization: Bearer {{lerato.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fields": [
+    { "name": "supplier", "value": "Demo Electronics Rosebank" },
+    { "name": "documentDate", "value": "2026-11-03" },
+    { "name": "totalAmount", "value": 1299900 },
+    { "name": "description", "value": "55\" LED TV, Samsung" }
+  ]
+}
+
+### 18. Try reading a failed document again (only after a Failed read, e.g. unreadable-scan.pdf)
+POST {{api}}/claims/{{draft.response.body.id}}/documents/{{doc.response.body.id}}/extraction
+Authorization: Bearer {{lerato.response.body.accessToken}}

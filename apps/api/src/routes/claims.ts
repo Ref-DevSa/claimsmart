@@ -1,4 +1,5 @@
 import {
+  confirmFieldsSchema,
   createClaimSchema,
   DocType,
   replySchema,
@@ -12,6 +13,7 @@ import { requireRole } from "../middleware/requireRole";
 import { uploadOneFile } from "../middleware/upload";
 import { validate } from "../middleware/validate";
 import * as documents from "../services/documents/documentService";
+import type { ExtractionRunner } from "../services/extraction/runner";
 import type { StorageService } from "../services/storage";
 import { z } from "zod";
 import * as claims from "../services/claims/claimService";
@@ -23,6 +25,7 @@ const policyholder = requireRole(Role.Policyholder);
 const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role });
 const id = (req: Request) => String(req.params.id);
 const storage = (req: Request) => req.app.locals.storage as StorageService;
+const runner = (req: Request) => req.app.locals.extractionRunner as ExtractionRunner;
 const uploadFields = z.strictObject({
   docType: z.enum(Object.values(DocType) as [DocType, ...DocType[]]),
 });
@@ -99,6 +102,7 @@ claimsRouter.post(
       req.file!,
       req.body.docType,
       storage(req),
+      runner(req),
     );
     res.status(201).json(document);
   },
@@ -115,4 +119,27 @@ claimsRouter.get("/:id/documents/:docId/link", async (req, res) => {
   // Memory storage gives a path on this API; make it a full address for the web app.
   const url = new URL(link.url, `${req.protocol}://${req.get("host")}`).toString();
   res.json({ url, expiresAt: link.expiresAt });
+});
+
+// BR9: confirm or correct the AI-suggested details of an invoice or quote.
+claimsRouter.put(
+  "/:id/documents/:docId/fields",
+  policyholder,
+  validate({ body: confirmFieldsSchema }),
+  async (req, res) => {
+    res.json(
+      await documents.confirmFields(actor(req), id(req), String(req.params.docId), req.body),
+    );
+  },
+);
+
+// BR17: read a document again after the first try failed.
+claimsRouter.post("/:id/documents/:docId/extraction", policyholder, async (req, res) => {
+  const document = await documents.retryExtraction(
+    actor(req),
+    id(req),
+    String(req.params.docId),
+    runner(req),
+  );
+  res.status(202).json(document);
 });

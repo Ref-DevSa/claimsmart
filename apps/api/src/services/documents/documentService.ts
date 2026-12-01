@@ -4,6 +4,8 @@ import {
   ALLOWED_MIME_TYPES,
   ClaimEventAction,
   ClaimStatus,
+  ExtractionStatus,
+  type ConfirmFieldsInput,
   MAX_FILES_PER_CLAIM,
   type AllowedMimeType,
   type DocType,
@@ -16,6 +18,13 @@ import { toDocumentDto } from "../claims/claimDto";
 import { loadClaim, type Actor } from "../claims/claimService";
 import { claimChanged } from "../claims/errors";
 import type { StorageService } from "../storage";
+import {
+  confirmedTotal,
+  effectiveStatus,
+  FIELD_NAMES,
+  isReadableDocType,
+} from "../extraction/fields";
+import type { ExtractionRunner } from "../extraction/runner";
 
 // PRD BR8: Supporting documents. Only the API touches storage, after checking
 // who is asking (plan 11.2). Files get random names; people's file names are
@@ -31,6 +40,9 @@ export const MESSAGES = {
   fileTooLarge: "This file is bigger than 10 MB. Please upload a smaller file.",
   tooManyFiles: "You can add up to 10 documents.",
   documentNotFound: "We couldn't find that document.",
+  notReadable: "Only invoices and quotes have details to confirm.",
+  stillReading: "We're still reading this document. Please wait a moment.",
+  alreadyRead: "This document has already been read.",
 };
 
 const isAllowedMimeType = (mime: string | undefined): mime is AllowedMimeType =>
@@ -54,6 +66,7 @@ export async function uploadDocument(
   file: { buffer: Buffer; originalname: string },
   docType: DocType,
   storage: StorageService,
+  runner: ExtractionRunner,
 ) {
   const { claim } = await loadClaim(actor, claimId);
   // BR5: files can be added to a Draft, or as part of a reply to "More info needed".
@@ -85,6 +98,10 @@ export async function uploadDocument(
       sizeBytes: file.buffer.length,
       sha256: createHash("sha256").update(file.buffer).digest("hex"),
       uploadedBy: actor.id,
+      // BR9: invoices and quotes are read by the AI in the background; others are not.
+      extraction: isReadableDocType(docType)
+        ? { status: ExtractionStatus.Pending, startedAt: new Date() }
+        : { status: ExtractionStatus.Skipped },
     });
   } catch (error) {
     // Never leave a stored file without a record pointing to it.
@@ -105,7 +122,105 @@ export async function uploadDocument(
   });
   await Claim.updateOne({ _id: claim._id }, { $currentDate: { updatedAt: true } });
 
+  if (isReadableDocType(docType)) runner.start(document.id);
   return toDocumentDto(document.toObject());
+}
+
+async function loadEditableDocument(actor: Actor, claimId: string, documentId: string) {
+  const { claim, policy } = await loadClaim(actor, claimId);
+  if (!UPLOAD_ALLOWED_IN.includes(claim.status)) throw claimChanged();
+  const document = isValidObjectId(documentId)
+    ? await ClaimDocument.findOne({ _id: documentId, claimId: claim._id }).lean()
+    : null;
+  if (!document) throw new HttpError(404, "DOCUMENT_NOT_FOUND", MESSAGES.documentNotFound);
+  if (!isReadableDocType(document.docType)) {
+    throw new HttpError(422, "EXTRACTION_NOT_APPLICABLE", MESSAGES.notReadable);
+  }
+  return { claim, policy, document };
+}
+
+/**
+ * BR9: the person confirms or corrects suggested fields (or types them, if the
+ * read failed). The AI's suggestion is kept beside the confirmed value so the
+ * assessor can compare them (BR10). For a Draft, the claimed amount becomes the
+ * total of all confirmed invoice and quote totals (T-EXT-3).
+ */
+export async function confirmFields(
+  actor: Actor,
+  claimId: string,
+  documentId: string,
+  input: ConfirmFieldsInput,
+) {
+  const { claim, document } = await loadEditableDocument(actor, claimId, documentId);
+  if (effectiveStatus(document.extraction) === ExtractionStatus.Pending) {
+    throw new HttpError(409, "EXTRACTION_IN_PROGRESS", MESSAGES.stillReading);
+  }
+
+  const now = new Date();
+  const existing = document.extraction?.fields ?? [];
+  const fields = FIELD_NAMES.map((name) => {
+    const before = existing.find((f) => f.name === name);
+    const suggestedValue = before?.suggestedValue ?? null;
+    const given = input.fields.find((f) => f.name === name);
+    if (!given) {
+      return {
+        name,
+        suggestedValue,
+        confidence: before?.confidence ?? null,
+        confirmedValue: before?.confirmedValue ?? null,
+        confirmedAt: before?.confirmedAt ?? null,
+        changedByPolicyholder: before?.changedByPolicyholder ?? false,
+      };
+    }
+    return {
+      name,
+      suggestedValue,
+      confidence: before?.confidence ?? null,
+      confirmedValue: given.value,
+      confirmedAt: now,
+      changedByPolicyholder: suggestedValue !== null && given.value !== suggestedValue,
+    };
+  });
+  const updated = await ClaimDocument.findOneAndUpdate(
+    { _id: document._id },
+    { $set: { "extraction.fields": fields } },
+    { returnDocument: "after" },
+  ).lean();
+
+  if (claim.status === ClaimStatus.Draft) {
+    const total = confirmedTotal(await ClaimDocument.find({ claimId: claim._id }).lean());
+    if (total > 0) {
+      await Claim.updateOne(
+        { _id: claim._id, status: ClaimStatus.Draft },
+        { $set: { claimedAmountCents: total }, $inc: { version: 1 } },
+      );
+    }
+  }
+  return toDocumentDto(updated!);
+}
+
+/** BR17: try reading a document again after it failed (or never finished). */
+export async function retryExtraction(
+  actor: Actor,
+  claimId: string,
+  documentId: string,
+  runner: ExtractionRunner,
+) {
+  const { document } = await loadEditableDocument(actor, claimId, documentId);
+  if (effectiveStatus(document.extraction) !== ExtractionStatus.Failed) {
+    throw new HttpError(409, "EXTRACTION_NOT_RETRYABLE", MESSAGES.alreadyRead);
+  }
+  const updated = await ClaimDocument.findOneAndUpdate(
+    {
+      _id: document._id,
+      "extraction.status": { $in: [ExtractionStatus.Failed, ExtractionStatus.Pending] },
+    },
+    { $set: { "extraction.status": ExtractionStatus.Pending, "extraction.startedAt": new Date() } },
+    { returnDocument: "after" },
+  ).lean();
+  if (!updated) throw claimChanged();
+  runner.start(updated._id.toString());
+  return toDocumentDto(updated);
 }
 
 /** BR8: a 5-minute, read-only link, only after checking the actor may see the claim. */

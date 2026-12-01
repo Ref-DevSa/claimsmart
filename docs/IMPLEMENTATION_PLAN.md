@@ -661,7 +661,16 @@ As built (question 19): `services/storage/` (storageService interface, memorySto
 
 **Build:** `services/extraction/extractionService.ts` interface (`analyse(document) → { fields: [{ name, value, confidence }] }`), `mockExtraction.ts`, background runner with timeout, confirm-fields and retry routes.
 
-**Manual checks:** upload `fixtures/documents/demo-glass-quote.pdf`; poll the Claim and see the four suggested fields; confirm them; submit succeeds.
+As built (question 20): `fixtures/documents/` (7 fictional PDFs from `fixtures.json`, `npm run fixtures`), `services/extraction/` (extractionService interface, mockExtraction, fields rules, background runner with 20 s timeout, createExtractionService), confirm and retry routes, BR9/BR10 checks and flags in submit, claimed amount = confirmed total.
+
+- [x] Tests written, run, and failed for the expected reason (missing extraction module)
+- [x] Code written; 335/335 tests pass; extraction code 99% of lines covered, overall 97%
+- [x] `npm run check` passes
+- [x] Agent smoke test on the real server: TV invoice uploaded → AI suggests R 12 099,00 with confidence 0.62 (low); submit before confirming → "Please confirm or correct every suggested detail before you continue."; Lerato corrects to R 12 999,00 → claimed amount R 12 999,00; submitted with flags LowConfidence, ChangedByPolicyholder. Demo data re-seeded afterwards
+
+**Manual checks:** upload `fixtures/documents/glass-quote.pdf`; poll the Claim and see the four suggested fields; confirm them; submit succeeds.
+
+- [ ] Owner uploaded `tv-invoice.pdf` with `requests.http` (14, 16, 17), saw the low-confidence total, corrected it, and submitted (11)
 
 **Commit message:** `B6: Mock AI extraction with human confirmation` → **STOP**
 
@@ -813,6 +822,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | B3 | Passed: lint, typecheck, secret scan, 140/140 tests, coverage 97% lines (api), build | Installed: jose 6.2.19. Mock tokens: HS256 only, issuer https://claimsmart.local/mock-issuer, audience api://claimsmart-api, 30 s clock tolerance, 1 hour expiry. Smoke test against local MongoDB passed |
 | 01 Dec 2026 | B4 | Passed: lint, typecheck, secret scan, 265/265 tests, coverage 98% lines, build | No new libraries. Local MongoDB re-seeded with glass excess. Flow A smoke test passed (Node script; PowerShell 5.1 mangles JSON arrays, so smoke tests use Node) |
 | 01 Dec 2026 | B5 | Passed: lint, typecheck, secret scan, 304/304 tests, coverage 97% lines, build | Installed: multer 2.5.0, file-type 22.3.0, @azure/storage-blob 12.34.0, azurite 3.38.0 (dev), @types/multer. Azurite starts in about 8 s; tests wait up to 60 s. Smoke test passed |
+| 01 Dec 2026 | B6 | Passed: lint, typecheck, secret scan, 335/335 tests, coverage 97% lines, build | No new libraries. 7 fixture PDFs generated. Smoke test passed (TV invoice correction flow) |
 
 ## 18. Clarifications needed
 
@@ -833,6 +843,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 20 | B6 build choices | 8.5, 10.1, 10.3, B6 | (a) Fixture PDFs are written by `scripts/make-fixtures.mjs` (no PDF library); each has a hidden line `%ClaimSmart-Fixture: <id>` the mock AI recognises; B11 checks the real AI against `fixtures.json` "truth". (b) The mock misreads the TV invoice total (R 12 099,00, confidence 0.62) on purpose, and cannot read `unreadable-scan.pdf`. Other files get a clearly-labelled low-confidence demo answer. (c) AI output is treated as untrusted: only the four fields, right value types and confidence 0 to 1 are kept; the runner writes only the document's `extraction`, never the claim; re-reading never replaces a confirmed value. (d) Confirming invoice/quote fields sets the Draft's claimed amount to the sum of confirmed totals; the person may lower it, not raise it above that total (new message: "The amount can't be more than the total of your confirmed documents (R x)."). (e) Submit checks confirmation FIRST, so the message is the helpful one. (f) New codes: `UNCONFIRMED_FIELDS` (PRD wording), `EXTRACTION_NOT_APPLICABLE`, `EXTRACTION_IN_PROGRESS`, `EXTRACTION_NOT_RETRYABLE`. (g) Seeded documents have no stored file yet; their files are added for the screens in B10 (01 Dec 2026) | Answered (owner can change) |
 | 19 | B5 build choices | 6, 8, 9.1, B5 | (a) Azure SDK names checked on 01 Dec 2026 against Microsoft Learn (storage-blob readme 25 Sep 2026, service SAS page 24 Nov 2026; the user-delegation SAS page returned 404, so it is re-checked in B11) and the installed package's type definitions (@azure/storage-blob 12.34.0). (b) Memory storage gives signed, expiring links served by `/api/files/:token` (HMAC, new key each start), so local development works like SAS without Azure. (c) Azurite tests use a made-up account with a random key per run (AZURITE_ACCOUNTS): no storage key in the code. (d) Wrong file type → 415 `FILE_TYPE_NOT_ALLOWED`; over 10 MB → 413 `FILE_TOO_LARGE`; 11th file → 422 `TOO_MANY_FILES`; expired/invalid link → 403 `LINK_EXPIRED` (PRD M1 wording); unknown document → 404 `DOCUMENT_NOT_FOUND`. (e) Uploading writes a DocumentAdded event (no status change). (f) Two uploads at the very same moment could pass the 10-file check together; accepted for v1. (g) File names are stored only as labels (folders and control characters removed) (01 Dec 2026) | Answered (owner can change) |
 | 18 | B4 build choices | 10.1, B4 | (a) Error codes added: `CLAIM_NOT_FOUND`, `POLICY_NOT_FOUND`, `CLAIM_CHANGED` (409, PRD "This claim has changed. Please refresh." also used when a status change isn't allowed), `POLICY_NOT_ACTIVE`, `CLAIM_TYPE_NOT_ALLOWED`, `INVALID_CLAIM_DETAILS`, `INCOMPLETE_CLAIM`, `MISSING_DOCUMENTS`, `EMPTY_REPLY`. (b) PATCH answers `{ claim, notices }`; notices carry the PRD late-notification and duplicate wording. (c) A claim number taken by a submit that then loses a race is skipped, never reused (BR3 allows gaps). (d) Deleting a Draft keeps its "Created" event (the audit trail is never deleted). (e) Policy must be Active to *start* a claim (BR1); at submit only the incident date vs cover period counts (E7). (f) The "confirm every AI field" check (BR9) and the LowConfidence / ChangedByPolicyholder flags are added to submit in B6. (g) T-EDGE-3 is proven for two simultaneous withdrawals; withdraw vs assessor decision is added in B7 (01 Dec 2026) | Answered (owner can change) |
 | 17 | B3 build choices | 9.1, 10.1, B3 | (a) Each protected router is mounted on its own path with sign-in checked first, so unknown paths answer 404 (T-API-1) and every real route answers 401 without a token (T-SEC-1). (b) Rate limits: 300 a minute per IP address (outer limit, offices share one IP) plus 100 a minute per signed-in user (PRD 12.3). (c) The token is the source of truth for the role; a changed role in the token updates the stored user. (d) `AUTH_MODE=entra` starts but cannot sign anyone in until B11. (e) B11 must make Entra tokens carry `name` and `email` (optional claims), because the user record needs them (01 Dec 2026) | Answered (owner can change) |
@@ -854,6 +865,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v1.8 | 01 Dec 2026 | B6 done; question 20 | B6 build |
 | v1.7 | 01 Dec 2026 | B5 done; question 19 | B5 build |
 | v1.6 | 01 Dec 2026 | B4 done; question 18 | B4 build |
 | v1.5 | 01 Dec 2026 | Built from PRD v0.3; question 8 answered; glass excess tasks and tests (T-BR7-3, T-DB-2b) added to B4 | Owner's answers to PRD Q1 |

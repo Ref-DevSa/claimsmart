@@ -1,0 +1,104 @@
+{
+  "_note": "FICTIONAL demo documents (PRD 8.4, BR18). Suppliers, VAT numbers, addresses and people are made up. 'truth' is what is printed on each document; B11 (T-AZ-4) checks the real AI against it.",
+  "documents": [
+    {
+      "id": "glass-quote",
+      "file": "glass-quote.pdf",
+      "title": "QUOTATION",
+      "truth": {
+        "supplier": "Demo Glass Fitment (Pty) Ltd",
+        "documentDate": "2026-11-19",
+        "totalAmount": 485000,
+        "description": "Replace windscreen, VW Polo 2019, incl. fitment"
+      },
+      "lines": [
+        ["Windscreen, VW Polo 2019 (OEM equivalent)", 365217],
+        ["Fitment and urethane kit", 56522]
+      ],
+      "customer": "Lerato Mokoena, 12 Vilakazi Street, Soweto"
+    },
+    {
+      "id": "panel-beater-quote",
+      "file": "panel-beater-quote.pdf",
+      "title": "QUOTATION",
+      "truth": {
+        "supplier": "Demo Panelbeaters Sandton CC",
+        "documentDate": "2026-11-26",
+        "totalAmount": 1840000,
+        "description": "Repair and respray rear bumper and boot lid"
+      },
+      "lines": [
+        ["Rear bumper repair and respray", 869565],
+        ["Boot lid panel beating and respray", 730435]
+      ],
+      "customer": "Lerato Mokoena, 12 Vilakazi Street, Soweto"
+    },
+    {
+      "id": "plumber-invoice",
+      "file": "plumber-invoice.pdf",
+      "title": "TAX INVOICE",
+      "truth": {
+        "supplier": "Demo Plumbing Durban (Pty) Ltd",
+        "documentDate": "2026-10-06",
+        "totalAmount": 680000,
+        "description": "Repair burst geyser pipe and replace ceiling board"
+      },
+      "lines": [
+        ["Call-out and burst pipe repair", 330435],
+        ["Ceiling board replacement", 260870]
+      ],
+      "customer": "Sipho Ndlovu, 8 Marine Drive, Durban North"
+    },
+    {
+      "id": "roof-repair-quote",
+      "file": "roof-repair-quote.pdf",
+      "title": "QUOTATION",
+      "truth": {
+        "supplier": "Demo Roofing KZN (Pty) Ltd",
+        "documentDate": "2026-11-26",
+        "totalAmount": 8640000,
+        "description": "Replace 14 roof sheets and flashing above garage"
+      },
+      "lines": [
+        ["14 x IBR roof sheets, supplied and fitted", 5739130],
+        ["Flashing, ridge capping and labour", 1773913]
+      ],
+      "customer": "Sipho Ndlovu, 8 Marine Drive, Durban North"
+    },
+    {
+      "id": "tv-invoice",
+      "file": "tv-invoice.pdf",
+      "title": "TAX INVOICE",
+      "truth": {
+        "supplier": "Demo Electronics Rosebank",
+        "documentDate": "2026-11-03",
+        "totalAmount": 1299900,
+        "description": "55\" LED TV, Samsung"
+      },
+      "lines": [["55\" LED TV, Samsung (replacement)", 1130348]],
+      "customer": "Lerato Mokoena, 12 Vilakazi Street, Soweto"
+    },
+    {
+      "id": "laptop-invoice",
+      "file": "laptop-invoice.pdf",
+      "title": "TAX INVOICE",
+      "truth": {
+        "supplier": "Demo Computers Menlyn",
+        "documentDate": "2026-11-12",
+        "totalAmount": 1599900,
+        "description": "14\" laptop, 16 GB RAM, 512 GB SSD"
+      },
+      "lines": [["14\" laptop, 16 GB RAM, 512 GB SSD (replacement)", 1391217]],
+      "customer": "Lerato Mokoena, 12 Vilakazi Street, Soweto"
+    },
+    {
+      "id": "unreadable-scan",
+      "file": "unreadable-scan.pdf",
+      "title": "(blurry scan)",
+      "truth": null,
+      "lines": [],
+      "customer": "",
+      "_note": "The mock AI cannot read this one: shows the manual-entry path (BR17)."
+    }
+  ]
+}

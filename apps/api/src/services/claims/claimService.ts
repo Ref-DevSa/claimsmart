@@ -3,6 +3,7 @@ import {
   ClaimEventAction,
   ClaimFlag,
   ClaimStatus,
+  ExtractionStatus,
   claimTypesFor,
   formatDate,
   formatRand,
@@ -20,6 +21,14 @@ import {
 import { isValidObjectId, type Types } from "mongoose";
 import type { FieldError } from "../../middleware/errorHandler";
 import { Claim, ClaimDocument, ClaimEvent, Policy, nextClaimNumber } from "../../models";
+import {
+  allConfirmed,
+  confirmedTotal,
+  effectiveStatus,
+  hasChanges,
+  hasLowConfidence,
+  isReadableDocType,
+} from "../extraction/fields";
 import type { StorageService } from "../storage";
 import { toClaimDto, toClaimSummaryDto, toPolicyDto } from "./claimDto";
 import { claimChanged, claimNotFound, policyNotFound, ruleBroken } from "./errors";
@@ -46,6 +55,9 @@ const MESSAGES = {
   missingDocuments: (labels: string[]) =>
     `Before you can submit, please add: ${labels.join(" and ")}.`,
   emptyReply: "Add a comment or a document before sending.",
+  unconfirmed: "Please confirm or correct every suggested detail before you continue.",
+  aboveConfirmedTotal: (cents: number) =>
+    `The amount can't be more than the total of your confirmed documents (${formatRand(cents)}).`,
 };
 
 const EVENT_FOR: Record<ClaimAction, ClaimEventAction> = {
@@ -94,6 +106,24 @@ async function dto(actor: Actor, claim: ClaimDoc, policy: PolicyDoc) {
 }
 
 // ---------- Rule helpers ----------
+
+/** BR15 and T-EXT-3: up to the sum insured, and up to the confirmed documents total. */
+function claimedAmountProblem(
+  cents: number,
+  policy: PolicyDoc,
+  documentsTotal: number,
+): FieldError | null {
+  if (cents > policy.sumInsuredCents) {
+    return {
+      path: "claimedAmountCents",
+      message: MESSAGES.aboveSumInsured(policy.sumInsuredCents),
+    };
+  }
+  if (documentsTotal > 0 && cents > documentsTotal) {
+    return { path: "claimedAmountCents", message: MESSAGES.aboveConfirmedTotal(documentsTotal) };
+  }
+  return null;
+}
 
 function coverOf(policy: PolicyDoc) {
   return { coverStart: toDateString(policy.coverStart), coverEnd: toDateString(policy.coverEnd) };
@@ -227,12 +257,12 @@ export async function updateDraft(
     } else set[`incident.${field}`] = value;
   }
   if (input.claimedAmountCents !== undefined) {
-    if (input.claimedAmountCents > policy.sumInsuredCents) {
-      problems.push({
-        path: "claimedAmountCents",
-        message: MESSAGES.aboveSumInsured(policy.sumInsuredCents),
-      });
-    }
+    const amountProblem = claimedAmountProblem(
+      input.claimedAmountCents,
+      policy,
+      confirmedTotal(await documentsOf(claim._id)),
+    );
+    if (amountProblem) problems.push(amountProblem);
     set.claimedAmountCents = input.claimedAmountCents;
   }
   if (problems.length > 0)
@@ -279,6 +309,21 @@ export async function submitClaim(actor: Actor, id: string, now = new Date()) {
   const { claim, policy } = await loadClaim(actor, id);
   if (!nextStatus(claim.status, "submit", actor.role)) throw claimChanged();
   const today = todayInSouthAfrica(now);
+  const documents = await documentsOf(claim._id);
+
+  // BR9 first: a person must have confirmed or corrected every AI-suggested detail.
+  // (Checked before the amount, because the amount comes from the confirmed totals.)
+  const readable = documents.filter((d) => isReadableDocType(d.docType));
+  const unconfirmed = readable.some(
+    (d) =>
+      effectiveStatus(d.extraction, now) === ExtractionStatus.Pending ||
+      !allConfirmed(d.extraction),
+  );
+  if (unconfirmed) {
+    throw ruleBroken("UNCONFIRMED_FIELDS", MESSAGES.unconfirmed, [
+      { path: "documents", message: MESSAGES.unconfirmed },
+    ]);
+  }
 
   const problems: FieldError[] = [];
   const incident = claim.incident ?? {};
@@ -296,11 +341,13 @@ export async function submitClaim(actor: Actor, id: string, now = new Date()) {
   }
   if (claim.claimedAmountCents <= 0)
     problems.push({ path: "claimedAmountCents", message: MESSAGES.required });
-  else if (claim.claimedAmountCents > policy.sumInsuredCents) {
-    problems.push({
-      path: "claimedAmountCents",
-      message: MESSAGES.aboveSumInsured(policy.sumInsuredCents),
-    });
+  else {
+    const amountProblem = claimedAmountProblem(
+      claim.claimedAmountCents,
+      policy,
+      confirmedTotal(documents),
+    );
+    if (amountProblem) problems.push(amountProblem);
   }
   if (problems.length > 0) {
     throw ruleBroken("INCOMPLETE_CLAIM", "Some details are missing or not valid.", problems);
@@ -308,7 +355,7 @@ export async function submitClaim(actor: Actor, id: string, now = new Date()) {
 
   const missing = missingDocuments(
     claim.claimType,
-    (await documentsOf(claim._id)).map((d) => d.docType),
+    documents.map((d) => d.docType),
   );
   if (missing.length > 0) {
     const message = MESSAGES.missingDocuments(missing);
@@ -318,6 +365,9 @@ export async function submitClaim(actor: Actor, id: string, now = new Date()) {
   const flags: ClaimFlag[] = [];
   if (isLateNotification(date!, today)) flags.push(ClaimFlag.LateNotification);
   if (await possibleDuplicateOf(claim, date!)) flags.push(ClaimFlag.PossibleDuplicate);
+  // BR10: tell the assessor where the AI was unsure, or the person changed its answer.
+  if (readable.some((d) => hasLowConfidence(d.extraction))) flags.push(ClaimFlag.LowConfidence);
+  if (readable.some((d) => hasChanges(d.extraction))) flags.push(ClaimFlag.ChangedByPolicyholder);
 
   // A number used by a submit that then loses a race is skipped, never reused (BR3).
   const claimNumber = await nextClaimNumber(Number(today.slice(0, 4)));

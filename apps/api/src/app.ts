@@ -20,6 +20,8 @@ import { healthRouter } from "./routes/health";
 import { meRouter } from "./routes/me";
 import { filesRouter } from "./routes/files";
 import { createTokenVerifier, type TokenVerifier } from "./services/auth";
+import { createExtractionService, type ExtractionService } from "./services/extraction";
+import { createExtractionRunner } from "./services/extraction/runner";
 import { createStorage, type StorageService } from "./services/storage";
 import type { MemoryStorage } from "./services/storage/memoryStorage";
 
@@ -30,6 +32,9 @@ export interface AppOptions {
   userRateLimit?: RateLimitOptions;
   verifier?: TokenVerifier;
   storage?: StorageService;
+  extraction?: ExtractionService;
+  /** How long to wait for the AI before giving up (BR17). Default 20 s. */
+  extractionTimeoutMs?: number;
 }
 
 /**
@@ -45,10 +50,18 @@ export function createApp({
   userRateLimit = DEFAULT_USER_RATE_LIMIT,
   verifier = createTokenVerifier(config),
   storage = createStorage(config),
+  extraction = createExtractionService(config),
+  extractionTimeoutMs,
 }: AppOptions) {
   const app = express();
   // Routes reach the document storage through app.locals (one per app instance).
   app.locals.storage = storage;
+  app.locals.extractionRunner = createExtractionRunner({
+    service: extraction,
+    storage,
+    logger,
+    timeoutMs: extractionTimeoutMs,
+  });
   app.disable("x-powered-by");
   // On Azure App Service, requests arrive through one proxy; trust it so the
   // rate limiter sees the real client address.

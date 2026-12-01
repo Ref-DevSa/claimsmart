@@ -1,4 +1,11 @@
-import { applicableExcess, ClaimStatus, toDateString, type Role } from "@claimsmart/shared";
+import {
+  applicableExcess,
+  ClaimStatus,
+  LOW_CONFIDENCE_THRESHOLD,
+  toDateString,
+  type Role,
+} from "@claimsmart/shared";
+import { effectiveStatus, FIELD_NAMES } from "../extraction/fields";
 import type { ClaimDocumentRecord, ClaimRecord, PolicyRecord } from "../../models";
 
 // What the API sends back. Records are never sent as they are: we choose each
@@ -22,7 +29,30 @@ export function toPolicyDto(policy: WithId<PolicyRecord>) {
   };
 }
 
-export function toDocumentDto(doc: WithId<ClaimDocumentRecord>) {
+export function toDocumentDto(doc: WithId<ClaimDocumentRecord>, now = new Date()) {
+  const extraction = doc.extraction
+    ? {
+        // A read that never finished shows as Failed, so the person can retry (T-EXT-4).
+        status: effectiveStatus(doc.extraction, now),
+        analysedAt: doc.extraction.analysedAt ?? null,
+        fields: FIELD_NAMES.flatMap((name) => {
+          const f = doc.extraction!.fields?.find((x) => x.name === name);
+          if (!f) return [];
+          const confidence = f.confidence ?? null;
+          return [
+            {
+              name,
+              suggestedValue: f.suggestedValue ?? null,
+              confidence,
+              // BR10: shown as "Low confidence. Please check carefully".
+              lowConfidence: confidence !== null && confidence < LOW_CONFIDENCE_THRESHOLD,
+              confirmedValue: f.confirmedValue ?? null,
+              changedByPolicyholder: f.changedByPolicyholder ?? false,
+            },
+          ];
+        }),
+      }
+    : null;
   return {
     id: doc._id.toString(),
     docType: doc.docType,
@@ -30,7 +60,7 @@ export function toDocumentDto(doc: WithId<ClaimDocumentRecord>) {
     mimeType: doc.mimeType,
     sizeBytes: doc.sizeBytes,
     uploadedAt: doc.uploadedAt,
-    extraction: doc.extraction ?? null,
+    extraction,
   };
 }
 
@@ -85,7 +115,7 @@ export function toClaimDto(
     incident: incidentDto(claim.incident),
     flags: claim.flags,
     decision,
-    documents: documents.map(toDocumentDto),
+    documents: documents.map((d) => toDocumentDto(d)),
     submittedAt: claim.submittedAt ?? null,
     createdAt: claim.createdAt,
     version: claim.version,

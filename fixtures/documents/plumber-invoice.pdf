@@ -1,0 +1,54 @@
+%PDF-1.4
+%ClaimSmart-Fixture: plumber-invoice
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 640 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 790 Td
+(FICTIONAL DEMO DOCUMENT - NOT A REAL BUSINESS) Tj
+T* () Tj
+T* (Demo Plumbing Durban \(Pty\) Ltd) Tj
+T* (VAT no: 4000000000 \(fictional\)   Tel: 010 000 0000) Tj
+T* () Tj
+T* (TAX INVOICE   No. PLUMBER-INVOICE-001) Tj
+T* (Date: 06 Oct 2026) Tj
+T* (Customer: Sipho Ndlovu, 8 Marine Drive, Durban North) Tj
+T* () Tj
+T* (Description: Repair burst geyser pipe and replace ceiling board) Tj
+T* () Tj
+T* (Call-out and burst pipe repair  R 3 304,35) Tj
+T* (Ceiling board replacement  R 2 608,70) Tj
+T* () Tj
+T* (Subtotal \(excl. VAT\)  R 5 913,05) Tj
+T* (VAT 15%  R 886,95) Tj
+T* (TOTAL \(incl. VAT\)  R 6 800,00) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000046 00000 n 
+0000000095 00000 n 
+0000000152 00000 n 
+0000000278 00000 n 
+0000000348 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1039
+%%EOF
