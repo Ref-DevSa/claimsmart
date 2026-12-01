@@ -22,6 +22,7 @@ export class HttpError extends Error {
 // PRD 12.2 and S11 wording for the messages people can see.
 export const MESSAGES = {
   notFound: "We couldn't find that page.",
+  forbidden: "You don't have access to this page.",
   server: "Something went wrong on our side. Please try again.",
 } as const;
 

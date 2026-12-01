@@ -4,14 +4,26 @@ import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import type { Logger } from "pino";
 import type { Config } from "./config";
+import { authenticate } from "./middleware/auth";
 import { errorHandler, notFound } from "./middleware/errorHandler";
-import { DEFAULT_RATE_LIMIT, rateLimiter, type RateLimitOptions } from "./middleware/rateLimit";
+import {
+  DEFAULT_RATE_LIMIT,
+  DEFAULT_USER_RATE_LIMIT,
+  rateLimiter,
+  userRateLimiter,
+  type RateLimitOptions,
+} from "./middleware/rateLimit";
+import { devTokenRouter } from "./routes/devToken";
 import { healthRouter } from "./routes/health";
+import { meRouter } from "./routes/me";
+import { createTokenVerifier, type TokenVerifier } from "./services/auth";
 
 export interface AppOptions {
   config: Config;
   logger: Logger;
   rateLimit?: RateLimitOptions;
+  userRateLimit?: RateLimitOptions;
+  verifier?: TokenVerifier;
 }
 
 /**
@@ -20,7 +32,13 @@ export interface AppOptions {
  * The order of the middleware matters: log → security headers → CORS →
  * rate limit → read body → routes → 404 → error handler.
  */
-export function createApp({ config, logger, rateLimit = DEFAULT_RATE_LIMIT }: AppOptions) {
+export function createApp({
+  config,
+  logger,
+  rateLimit = DEFAULT_RATE_LIMIT,
+  userRateLimit = DEFAULT_USER_RATE_LIMIT,
+  verifier = createTokenVerifier(config),
+}: AppOptions) {
   const app = express();
   app.disable("x-powered-by");
   // On Azure App Service, requests arrive through one proxy; trust it so the
@@ -34,7 +52,16 @@ export function createApp({ config, logger, rateLimit = DEFAULT_RATE_LIMIT }: Ap
   app.use(rateLimiter(rateLimit));
   app.use(express.json({ limit: "100kb" }));
 
+  // Public routes.
   app.use("/api", healthRouter);
+  if (config.AUTH_MODE === "mock" && config.NODE_ENV !== "production") {
+    app.use("/api/dev", devTokenRouter(config.MOCK_AUTH_SIGNING_KEY!));
+  }
+
+  // Protected routes: each is mounted on its own path with sign-in checked first,
+  // so unknown paths still answer 404 and every real route answers 401 without a token.
+  const signedIn = [authenticate(verifier), userRateLimiter(userRateLimit)];
+  app.use("/api/me", signedIn, meRouter);
 
   app.use(notFound);
   app.use(errorHandler(logger));

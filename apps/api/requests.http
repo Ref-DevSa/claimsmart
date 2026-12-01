@@ -1,5 +1,5 @@
 # Manual API checks. Open in VS Code with the "REST Client" extension
-# and click "Send Request" above each request.
+# and click "Send Request" above each request. Start the API first: npm run dev
 
 @api = http://localhost:3001/api
 
@@ -14,3 +14,36 @@ POST {{api}}/health
 Content-Type: application/json
 
 { not json
+
+### ---------- Sign-in (mock, development only) ----------
+
+### 1. Sign in as Lerato (policyholder). The token is saved as {{lerato.response.body.accessToken}}
+# @name lerato
+POST {{api}}/dev/token
+Content-Type: application/json
+
+{ "email": "lerato.demo@example.com" }
+
+### 2. Sign in as Johan (assessor)
+# @name johan
+POST {{api}}/dev/token
+Content-Type: application/json
+
+{ "email": "johan.assessor@example.com" }
+
+### 3. Who am I? (as Lerato): expect her profile, role Policyholder
+GET {{api}}/me
+Authorization: Bearer {{lerato.response.body.accessToken}}
+
+### 4. Who am I? (as Johan): expect role Assessor
+GET {{api}}/me
+Authorization: Bearer {{johan.response.body.accessToken}}
+
+### 5. No token: expect 401 UNAUTHENTICATED
+GET {{api}}/me
+
+### 6. A made-up person: expect 400 (only demo users can use mock sign-in)
+POST {{api}}/dev/token
+Content-Type: application/json
+
+{ "email": "hacker@example.com" }

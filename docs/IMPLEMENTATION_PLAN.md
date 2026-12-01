@@ -573,7 +573,16 @@ As built (question 16): `db/connection.ts` (not `db.ts`); T-DB-9 added (Cosmos r
 
 **Build:** `services/auth/tokenVerifier.ts`, `mockVerifier.ts`, `middleware/auth.ts`, `middleware/requireRole.ts`, `routes/me.ts`, dev token route.
 
+As built (question 17): extra tests for unsigned (`alg: none`) and non-JWT tokens, a missing `Bearer` word, simultaneous first sign-ins (one user only), role changes in the token, and T-SEC-14b (rate limit per signed-in user). Dev sign-in takes a demo **email** (`POST /api/dev/token {"email": "lerato.demo@example.com"}`).
+
+- [x] Tests written, run, and failed for the expected reason (missing modules)
+- [x] Code written; 140/140 tests pass; API line coverage 97%
+- [x] `npm run check` passes
+- [x] Agent smoke test against local MongoDB: Lerato → Policyholder, Johan → Assessor; no token and a fake token → 401; sign-in reused the 5 seeded users (no duplicates) and recorded `lastSignInAt`
+
 **Manual checks:** get a token for Lerato from the dev route and call `/api/me` with the REST Client file `apps/api/requests.http`.
+
+- [ ] Owner ran requests 1 to 6 in `apps/api/requests.http` and saw the expected answers
 
 **Commit message:** `B3: Authentication and roles with mock tokens` → **STOP**
 
@@ -780,6 +789,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 01 Dec 2026 | B0 | Passed: lint, typecheck, secret scan, 30/30 tests, coverage 100% lines, build | Node 24.14.0, npm 11.9.0. Installed: typescript 6.0.3, vitest 5.1.2, @vitest/coverage-v8 5.1.2, eslint 10.16.0, typescript-eslint 8.74.0, prettier 3.10.1, mongoose 9.13.1, mongodb-memory-server 11.4.0, react 19.3.1, react-dom 19.3.1, vite 8.4.0, @vitejs/plugin-react 6.3.0, @testing-library/react 16.3.3, @testing-library/jest-dom 8.0.0, jsdom 29.1.1. Repository tests in tests/repo/. Vitest run from uppercase C: path |
 | 01 Dec 2026 | B1 | Passed: lint, typecheck, secret scan, 57/57 tests, coverage 98% lines (api), build | Installed: express 5.3.0, helmet 8.3.0, cors 2.8.6, express-rate-limit 8.7.5, pino 10.4.0, pino-http 11.0.0, zod 4.6.7, supertest 7.3.2, tsx 4.23.15. Settings loaded with node --env-file-if-exists (no dotenv needed). Known limit: zod checks the conditional settings (e.g. MOCK_AUTH_SIGNING_KEY) only after the basic ones are fixed, so a second start may show more |
 | 01 Dec 2026 | B2 | Passed: lint, typecheck, secret scan, 115/115 tests, coverage 97% lines (api), build | No new libraries (mongoose 9.13.1 and mongodb-memory-server 11.4.0 from B0). Mongoose 9: use returnDocument: "after" (the new option is deprecated). mongodb-memory-server binary cache shared via apps/api package.json config. Local MongoDB 8.3 service seeded: 5 users, 4 policies, 8 claims, 11 documents, 23 events |
+| 01 Dec 2026 | B3 | Passed: lint, typecheck, secret scan, 140/140 tests, coverage 97% lines (api), build | Installed: jose 6.2.19. Mock tokens: HS256 only, issuer https://claimsmart.local/mock-issuer, audience api://claimsmart-api, 30 s clock tolerance, 1 hour expiry. Smoke test against local MongoDB passed |
 
 ## 18. Clarifications needed
 
@@ -800,6 +810,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 17 | B3 build choices | 9.1, 10.1, B3 | (a) Each protected router is mounted on its own path with sign-in checked first, so unknown paths answer 404 (T-API-1) and every real route answers 401 without a token (T-SEC-1). (b) Rate limits: 300 a minute per IP address (outer limit, offices share one IP) plus 100 a minute per signed-in user (PRD 12.3). (c) The token is the source of truth for the role; a changed role in the token updates the stored user. (d) `AUTH_MODE=entra` starts but cannot sign anyone in until B11. (e) B11 must make Entra tokens carry `name` and `email` (optional claims), because the user record needs them (01 Dec 2026) | Answered (owner can change) |
 | 16 | B2 build choices | 8.2, 8.5, B2 | (a) Dev database: the owner already runs MongoDB 8.3 locally, so `.env` uses `mongodb://127.0.0.1:27017/claimsmart`; `memory` stays available. (b) Unique claim number index is **sparse** (Drafts have no number); Cosmos DB support for this is checked in B11 (T-AZ-3). (c) Claim events are protected by the app (Mongoose hooks); someone with direct database access could still change them. In Azure (B11 / Phase 5) the API's database user should only be allowed to insert into `claimevents` where Cosmos supports it, otherwise this stays a documented limit. (d) PRD says Excess > 0; built that way, pending the glass excess question (Q8) (01 Dec 2026) | Answered (owner can change) |
 | 15 | Wording of API-only errors the PRD doesn't cover (invalid JSON, too large, rate limited, validation failed) | 10.1, B1 | API messages are for developers; the screens show PRD wording, chosen by the error `code` (e.g. `VALIDATION_FAILED` → field messages from PRD 12.2). Codes: `NOT_FOUND`, `INTERNAL`, `INVALID_JSON`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`, `VALIDATION_FAILED` (01 Dec 2026, B1) | Answered (owner can change) |
 | 14 | Node version: plan said 22; the computer has 24.14 | 4.1, 4.2, T-SETUP-1 | Accept 22 or 24 (both LTS). Deployment version pinned in Phase 5 after checking App Service support (01 Dec 2026) | Answered |
@@ -818,6 +829,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v1.4 | 01 Dec 2026 | B3 done; question 17; T-SEC-14b added | B3 build |
 | v1.3 | 01 Dec 2026 | B2 done; question 16; T-DB-9 added | B2 build |
 | v1.2 | 01 Dec 2026 | B1 done; question 15 (API error codes); T-API-3 added | B1 build |
 | v1.1 | 01 Dec 2026 | Node 22 or 24 accepted (question 14); B0 done; repository tests in `tests/repo/` | B0 build |
