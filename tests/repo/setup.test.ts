@@ -12,6 +12,8 @@ const ALLOWED = new Set([
   "zod",
   "react",
   "react-dom",
+  // Added with the owner's approval on 01 Dec 2026 (plan question 22b): self-hosted Inter.
+  "@fontsource-variable/inter",
   "vite",
   "@vitejs/plugin-react",
   "tailwindcss",
