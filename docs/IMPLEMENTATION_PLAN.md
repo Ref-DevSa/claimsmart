@@ -158,7 +158,7 @@ Exact installed versions are recorded in the Progress log at B0. Azure packages 
 | Git and GitHub CLI (`gh`) | B0 | `git --version`, `gh auth status` (already signed in as Ref-DevSa) |
 | VS Code | B0 | |
 | Playwright browsers | B8 | `npx playwright install chromium` |
-| **Azure CLI** (not installed yet) | B11 | `az version` |
+| **Azure CLI** (2.94.0 installed 01 Dec 2026) | B11 | `az version` |
 | Azure account with free credit or a budget | B11 | Owner confirms (Section 18.2, L1) |
 | Entra External ID tenant | B11 | Owner creates it with the steps given in B11 (L2) |
 
@@ -777,7 +777,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 |-|-|-|-|
 | L1 | Azure account active, free credit or budget confirmed | Owner | Open |
 | L2 | Entra External ID tenant created | Owner (agent gives steps) | Open |
-| L3 | Azure CLI installed and `az login` done | Owner | Open |
+| L3 | Azure CLI installed and `az login` done | Owner | In progress: CLI 2.94.0 installed (checked 01 Dec 2026); `az login` not done yet |
 | L4 | Budget alert at R100/month created | Owner (Phase 5) | Open |
 | L5 | Demo account passwords shared privately with reviewers, never in Git | Owner | Open |
 
