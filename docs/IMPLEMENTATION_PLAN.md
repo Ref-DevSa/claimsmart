@@ -154,7 +154,7 @@ Exact installed versions are recorded in the Progress log at B0. Azure packages 
 
 | Tool | Needed from | Check |
 |-|-|-|
-| Node.js 22 LTS | B0 | `node -v` |
+| Node.js 22 or 24 LTS (24.14 installed) | B0 | `node -v` |
 | Git and GitHub CLI (`gh`) | B0 | `git --version`, `gh auth status` (already signed in as Ref-DevSa) |
 | VS Code | B0 | |
 | Playwright browsers | B8 | `npx playwright install chromium` |
@@ -493,7 +493,7 @@ Each milestone below lists its goal, tests to write first, build tasks, manual c
 
 | ID | Checks |
 |-|-|
-| T-SETUP-1 | Node is 22.x; root `package.json` has workspaces `apps/*`, `packages/*` and only libraries from Section 4.1 |
+| T-SETUP-1 | Node is 22.x or 24.x (question 14); root `package.json` has workspaces `apps/*`, `packages/*` and only libraries from Section 4.1 |
 | T-SETUP-2 | `.env.example` lists every variable in Section 6; `.gitignore` ignores `.env` files but not `.env.example` |
 | T-SETUP-3 | `scripts/scan-secrets.mjs` fails on a fixture containing a fake connection string / key, passes on the clean repository |
 | T-SETUP-4 | `packages/shared` exports `ClaimStatus`, `ClaimType`, `Role`, `DocType` with exactly the PRD values |
@@ -502,9 +502,16 @@ Each milestone below lists its goal, tests to write first, build tasks, manual c
 | T-SETUP-7 | An integration test starts mongodb-memory-server and pings it |
 | T-SETUP-8 | `.gitattributes` sets `* text=auto eol=lf` |
 
-**Build:** workspaces; `tsconfig` base (strict) and per package; ESLint + Prettier; Vitest configs with coverage thresholds; `scan-secrets.mjs`; `.env.example`, `.gitattributes`, `.editorconfig`, `.nvmrc`; root scripts in 4.3; `packages/shared` enums.
+**Build:** workspaces; `tsconfig` base (strict) and per package; ESLint + Prettier; Vitest configs with coverage thresholds; `scan-secrets.mjs`; `.env.example`, `.gitattributes`, `.editorconfig`, `.nvmrc`; root scripts in 4.3; `packages/shared` enums. Repository-level tests (T-SETUP-1, 2, 3, 8) live in `tests/repo/` as their own Vitest project.
+
+- [x] All tests above written, run, and failed for the expected reason (missing files)
+- [x] Code written; all 30 tests pass; coverage 100%
+- [x] `npm run check` passes (lint, typecheck, secret scan, tests with coverage, build)
 
 **Manual checks:** `npm install` then `npm run check` passes on your computer; open the repo in VS Code and see no red squiggles.
+
+- [ ] Owner ran `npm run check` and it passed
+- [ ] Owner sees no red squiggles in VS Code
 
 **Commit message:** `B0: Repository foundations` → **STOP**
 
@@ -750,6 +757,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | Date | Milestone | Result of `npm run check` | Notes (versions, doc links checked, decisions) |
 |-|-|-|-|
 | 01 Dec 2026 | Phase 2 (plan) | n/a | Docs checked: Cosmos DB free tier (learn.microsoft.com/azure/cosmos-db/free-tier, updated 27 Apr 2026); Azure DocumentDB free tier not in South Africa North (learn.microsoft.com/azure/cosmos-db/mongodb/vcore/free-tier, updated 2 Jun 2026); Content Understanding regions (…/content-understanding/language-region-support, updated 19 Oct 2026); `@azure/ai-content-understanding` readme (updated 27 Apr 2026, built against 1.1.0; `prebuilt-invoice` needs gpt-4.1 and text-embedding-3-large deployments); Document Intelligence invoice locales (no en-ZA, no ZAR; updated 19 Oct 2026) |
+| 01 Dec 2026 | B0 | Passed: lint, typecheck, secret scan, 30/30 tests, coverage 100% lines, build | Node 24.14.0, npm 11.9.0. Installed: typescript 6.0.3, vitest 5.1.2, @vitest/coverage-v8 5.1.2, eslint 10.16.0, typescript-eslint 8.74.0, prettier 3.10.1, mongoose 9.13.1, mongodb-memory-server 11.4.0, react 19.3.1, react-dom 19.3.1, vite 8.4.0, @vitejs/plugin-react 6.3.0, @testing-library/react 16.3.3, @testing-library/jest-dom 8.0.0, jsdom 29.1.1. Repository tests in tests/repo/. Vitest run from uppercase C: path |
 
 ## 18. Clarifications needed
 
@@ -770,6 +778,7 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 | 11 | PRD Q7: build the Claims assistant? | PRD F10 | After Phase 5 only | Open |
 | 12 | Repository name | | `claimsmart`, public (01 Dec 2026) | Answered |
 | 13 | Design locations: brief says `/design`, the old tutor prompt said `docs/designs/` | Section 0 | `/design` (owner's ClaimSmart brief wins) | Answered (owner can change) |
+| 14 | Node version: plan said 22; the computer has 24.14 | 4.1, 4.2, T-SETUP-1 | Accept 22 or 24 (both LTS). Deployment version pinned in Phase 5 after checking App Service support (01 Dec 2026) | Answered |
 
 ### 18.2 Launch gates (they block B11 and Phase 5, not B0 to B10)
 
@@ -785,4 +794,5 @@ Filled in as milestones finish: one row per test ID with ☐ / ☑ and the miles
 
 | Version | Date | What changed | Why |
 |-|-|-|-|
+| v1.1 | 01 Dec 2026 | Node 22 or 24 accepted (question 14); B0 done; repository tests in `tests/repo/` | B0 build |
 | v1.0 | 01 Dec 2026 | First version | Generated from PRD v0.2 after checking Azure docs |
